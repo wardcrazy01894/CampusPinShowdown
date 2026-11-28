@@ -272,6 +272,10 @@ offline or a non-official game → the line and button are simply absent.
   the time before a submit lands: the server table was empty on launch day
   and misses any day a submit failed, so "prefer server" would drop a real
   streak.
+- **Standing cache and accounts:** the cached standings are the account's,
+  so signing out (and the reset when a different account signs in) clears
+  them with the save (`resetForSignOut`) — otherwise the next player on the
+  device would see the old rank and never submit their own day.
 - **Retention:** `scores` older than 90 days are pruned **lazily** — on a
   submit, at most once per UTC day (`pruneIfDue`, marker in the `meta` table)
   — because the Cloudflare account is on the Workers Free plan (5 cron

@@ -120,6 +120,12 @@ export function clearCurrent(storageId: string): void {
   saveState(storageId, rest)
 }
 
+/** localStorage prefix of the cached leaderboard standings
+ *  (`<prefix>:<board>:<date>:<lineup>`, written by lib/leaderboard.ts; the
+ *  board id is the official save's namespace). It lives here so the sign-out
+ *  reset below can clear them without importing that module. */
+export const STANDING_PREFIX = 'cps:lb:v1'
+
 /**
  * Signing out hands the device back to a fresh anonymous player: the streak
  * and today's game belong to the ACCOUNT (they are safe on the server and
@@ -132,6 +138,20 @@ export function clearCurrent(storageId: string): void {
  * history row and a streak of 0.
  */
 export function resetForSignOut(storageId: string): void {
+  try {
+    // The cached leaderboard standings were the account's too. Left behind,
+    // whoever plays here next would be shown that rank and — since a cached
+    // standing short-circuits the submit — never post a score of their own.
+    const prefix = `${STANDING_PREFIX}:${storageId}:`
+    const stale: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k?.startsWith(prefix)) stale.push(k)
+    }
+    for (const k of stale) localStorage.removeItem(k)
+  } catch {
+    // Storage unavailable: nothing cached to clear.
+  }
   const state = loadState(storageId)
   const dropped = state.current?.dateKey
   saveState(storageId, {

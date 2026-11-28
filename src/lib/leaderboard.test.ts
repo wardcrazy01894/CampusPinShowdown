@@ -387,6 +387,24 @@ describe('buildLeaderboardRows with names', () => {
     const rows = buildLeaderboardRows([480, 480], [480], ['', ''], 'Spicy Al')
     expect(rows.map((r) => r.you)).toEqual([true, false])
   })
+  it('never falls back to a row under someone else’s name', () => {
+    // Signed in but renamed since the board was read, or signed in after
+    // finishing: an unnamed tied row can be ours, a named stranger's cannot.
+    expect(
+      buildLeaderboardRows([480, 480], [480], ['Stranger', ''], 'Spicy Al').map(
+        (r) => r.you,
+      ),
+    ).toEqual([false, true])
+    expect(
+      buildLeaderboardRows([480], [480], ['Stranger'], 'Spicy Al')[0].you,
+    ).toBe(false)
+    // An anonymous viewer likewise.
+    expect(
+      buildLeaderboardRows([480, 480], [480], ['Stranger', '']).map(
+        (r) => r.you,
+      ),
+    ).toEqual([false, true])
+  })
 })
 
 describe('refreshStanding', () => {

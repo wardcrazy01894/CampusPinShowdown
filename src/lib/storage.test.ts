@@ -246,6 +246,19 @@ describe('applyStartupReset', () => {
 })
 
 describe('resetForSignOut', () => {
+  it('forgets the cached leaderboard standings — they were the account’s', () => {
+    // Left behind, the next player on this device (or the same one, now
+    // anonymous) would be shown the old rank and never submit their own day.
+    stub.map.set('cps:lb:v1:usa:2026-11-12:abc123', '{"rank":1,"total":9}')
+    stub.map.set('cps:lb:v1:usa:2026-11-11:', '{"rank":2,"total":5}')
+    stub.map.set('cps:clientId', 'device-0001')
+    resetForSignOut('usa')
+    expect([...stub.map.keys()].filter((k) => k.startsWith('cps:lb:'))).toEqual(
+      [],
+    )
+    expect(stub.map.get('cps:clientId')).toBe('device-0001')
+  })
+
   it('drops the streak and today’s game (the account’s), keeps the history', () => {
     const history = [{ dateKey: '2026-11-11', totalScore: 400, results: [] }]
     saveState('usa', {
