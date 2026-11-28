@@ -1,7 +1,7 @@
 /**
  * Leaderboard — the day's top scores. A signed-in player's row carries their
  * display name; an anonymous one shows the rank and score only (the server
- * never returns ids). We rank them (ties share a rank) and highlight the
+ * never returns ids). A current streak of 2+ days shows as 🔥N. We rank them (ties share a rank) and highlight the
  * viewer's own score; if they placed outside the shown top-N their standing is
  * shown as a separate line. Read-only and best-effort: a load failure shows a
  * friendly empty state, never an error that blocks the results screen.
@@ -70,6 +70,7 @@ export function Leaderboard({
           data.names,
           // Signed in: among tied scores, the row with our own name is ours.
           loadAccount()?.name,
+          data.streaks,
         ),
         total: data.total,
         you,
@@ -126,6 +127,16 @@ export function Leaderboard({
                 <span className="board__who">
                   {medal(r.rank)} {ordinal(r.rank)}
                   {r.name && <span> · {r.name}</span>}
+                  {/* A first day is not a streak yet: shown from 2 up. */}
+                  {r.streak > 1 && (
+                    <span
+                      className="board__streak"
+                      title={`${r.streak}-day streak`}
+                    >
+                      {' '}
+                      🔥{r.streak}
+                    </span>
+                  )}
                   {r.you && <span className="board__you"> · you</span>}
                 </span>
                 <span className="board__score">

@@ -249,11 +249,14 @@ export interface LeaderboardData {
   /** Parallel to `scores`: a signed-in player's display name, '' for an
    *  anonymous one. Absent from a worker that predates accounts. */
   names?: string[]
+  /** Parallel to `scores`: the player's current streak as of this day, 0
+   *  when they have none to show. Absent from a worker that predates it. */
+  streaks?: number[]
 }
 
 /**
  * Fetch the day's board (top scores + total, with the display names of
- * signed-in players). Read-only — the server never returns ids, usernames or
+ * signed-in players and everyone's streak). Read-only — the server never returns ids, usernames or
  * tokens. Resolves `null` when the
  * leaderboard is off/unavailable so the caller shows a friendly empty state.
  */
@@ -280,15 +283,23 @@ export async function fetchLeaderboard(
       log.warn('leaderboard', 'read: unexpected response shape', { data })
       return null
     }
-    // Keep score and name paired: drop a malformed score WITH its name.
+    // Keep score, name and streak paired: drop a malformed score WITH them.
     const names = Array.isArray(data.names) ? data.names : []
+    const streaks = Array.isArray(data.streaks) ? data.streaks : []
     const rows = data.scores
-      .map((score, i) => ({ score, name: names[i] }))
+      .map((score, i) => ({ score, name: names[i], streak: streaks[i] }))
       .filter((r) => typeof r.score === 'number')
     return {
       total: data.total,
       scores: rows.map((r) => r.score),
       names: rows.map((r) => (typeof r.name === 'string' ? r.name : '')),
+      streaks: rows.map((r) =>
+        typeof r.streak === 'number' &&
+        Number.isInteger(r.streak) &&
+        r.streak > 0
+          ? r.streak
+          : 0,
+      ),
     }
   } catch (e) {
     log.warn('leaderboard', 'read failed (network)', { error: String(e) })
@@ -327,6 +338,8 @@ export interface LeaderboardRow {
   score: number
   /** Display name of a signed-in player; '' for an anonymous one. */
   name: string
+  /** The player's current streak in days; 0 when there is none to show. */
+  streak: number
   /** True for the viewer's own row. */
   you: boolean
 }
@@ -337,25 +350,30 @@ export interface LeaderboardRow {
  * the one-row-per-player board); each flags ONE matching row — the one that
  * also carries `yourName` when the viewer is signed in and it is there (so a
  * stranger tied with you is not highlighted in your place), else the first
- * with that score. Pure.
+ * with that score. `streaks` runs parallel to `scores`, like `names`. Pure.
  */
 export function buildLeaderboardRows(
   scores: number[],
   yourScores: number[] = [],
   names: string[] = [],
   yourName = '',
+  streaks: number[] = [],
 ): LeaderboardRow[] {
   // Stable sort: equal scores keep the server's order (earlier finisher first).
   const sorted = scores
-    .map((score, i) => ({ score, name: names[i] ?? '' }))
+    .map((score, i) => ({
+      score,
+      name: names[i] ?? '',
+      streak: streaks[i] ?? 0,
+    }))
     .sort((a, b) => b.score - a.score)
   let prevScore: number | null = null
   let prevRank = 0
-  const rows: LeaderboardRow[] = sorted.map(({ score, name }, i) => {
+  const rows: LeaderboardRow[] = sorted.map(({ score, name, streak }, i) => {
     const rank = prevScore !== null && score === prevScore ? prevRank : i + 1
     prevScore = score
     prevRank = rank
-    return { rank, score, name, you: false }
+    return { rank, score, name, streak, you: false }
   })
   for (const mine of yourScores) {
     const free = rows.filter((r) => !r.you && r.score === mine)

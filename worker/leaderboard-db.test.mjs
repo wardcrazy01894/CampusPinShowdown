@@ -70,7 +70,33 @@ describe('topScores board (deduped to per-device best)', () => {
     expect(await topScores(db, 'usa', DAY)).toEqual({
       scores: [400, 300],
       names: ['', ''],
+      streaks: [0, 0],
       total: 2,
+    })
+  })
+
+  it("carries each player's current streak, only on the latest day they played", async () => {
+    const streak = (clientId, date) =>
+      updateStreak(db, { board: 'usa', clientId, date }, NOW)
+    // A: played yesterday and today → 2 today. B: today only → 1.
+    // C: on today's board but its streak row has moved on to tomorrow → 0
+    // (streak history is not kept). D: a score but no streak row → 0.
+    await submit('device-A', 400, 'aaaa')
+    await streak('device-A', '2026-10-28')
+    await streak('device-A', DAY)
+    await submit('device-B', 300, 'aaaa')
+    await streak('device-B', DAY)
+    await submit('device-C', 200, 'aaaa')
+    await streak('device-C', DAY)
+    await streak('device-C', '2026-10-30')
+    await submit('device-D', 100, 'aaaa')
+    // A replay row must not duplicate or change the player's streak.
+    await submit('device-A', 350, 'bbbb')
+    expect(await topScores(db, 'usa', DAY)).toEqual({
+      scores: [400, 300, 200, 100],
+      names: ['', '', '', ''],
+      streaks: [2, 1, 0, 0],
+      total: 4,
     })
   })
 
@@ -79,6 +105,7 @@ describe('topScores board (deduped to per-device best)', () => {
     expect(await topScores(db, 'usa', DAY, 3)).toEqual({
       scores: [104, 103, 102],
       names: ['', '', ''],
+      streaks: [0, 0, 0],
       total: 5,
     })
   })

@@ -50,6 +50,23 @@ it('does not flag a stranger’s equal score as "you" when the submit failed', a
   expect(screen.queryByText(/· you/)).toBeNull()
 })
 
+it('shows a streak of 2 or more next to the name, and none below that', async () => {
+  fetchLeaderboard.mockResolvedValueOnce({
+    total: 3,
+    scores: [480, 420, 300],
+    names: ['Spicy Al', '', 'Day One'],
+    streaks: [12, 2, 1],
+  } as never)
+  render(<Leaderboard dateKey="2026-10-29" onClose={() => {}} />)
+  const al = (await screen.findByText(/Spicy Al/)).closest('li')!
+  expect(al.querySelector('.board__who')!.textContent).toContain('🔥12')
+  // An anonymous row has no name, but still shows its streak.
+  const rows = document.querySelectorAll('.board__row')
+  expect(rows[1].textContent).toContain('🔥2')
+  // A first day is not a streak yet.
+  expect(rows[2].textContent).not.toContain('🔥')
+})
+
 it('shows a friendly empty state when there is no board', async () => {
   fetchLeaderboard.mockResolvedValueOnce(null as never)
   render(<Leaderboard dateKey="2026-10-29" onClose={() => {}} />)
