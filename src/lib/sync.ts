@@ -108,6 +108,21 @@ export function streakClaim(streak: Streak): ServerStreak | undefined {
   }
 }
 
+/**
+ * The streak a score submit vouches for (the server merges it into its own
+ * count so a failed submit can't leave it behind). Signed in as `username`,
+ * a save last synced to a DIFFERENT account sends nothing: on a shared
+ * device that streak is someone else's.
+ */
+export function submitClaim(
+  save: { streak: Streak; owner?: string },
+  username?: string,
+): ServerStreak | undefined {
+  if (username && save.owner !== undefined && save.owner !== username)
+    return undefined
+  return streakClaim(save.streak)
+}
+
 /** A finished day's rounds as the server stores them. */
 export function roundsOf(results: RoundResult[]): RoundTuple[] {
   return results.map((r) => [

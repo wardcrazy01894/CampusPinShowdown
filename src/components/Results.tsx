@@ -37,7 +37,7 @@ import {
 } from '../lib/leaderboard'
 import { Leaderboard } from './Leaderboard'
 import { accountsEnabled, loadAccount } from '../lib/account'
-import { roundsOf, streakClaim } from '../lib/sync'
+import { roundsOf, submitClaim } from '../lib/sync'
 import { tierStats, formatTierStats } from '../lib/stats'
 
 /** Whether the leaderboard endpoint is configured at build time. */
@@ -118,7 +118,8 @@ export function Results({
     official ? formatTierStats(tierStats(loadState(REGION.id).history)) : '',
   )
   // Shown streak = the larger of local and server, per field. The server
-  // table starts empty the day the leaderboard turns on, and misses any day a
+  // table starts empty the day the leaderboard turns on, and until the next
+  // submit lands (which carries this device's streak) it misses any day a
   // submit failed (offline, outage), so "prefer server" would drop a real
   // 30-day streak to 1; the local count can't be inflated by anything but
   // playing, so the max is honest. (lib/leaderboard.ts: mergeStreak.)
@@ -138,7 +139,9 @@ export function Results({
         rounds: roundsOf(results),
         // The local streak rides along so the server's count (the one the
         // board shows) can never fall behind it after a failed submit.
-        streak: official ? streakClaim(loadState(REGION.id).streak) : undefined,
+        streak: official
+          ? submitClaim(loadState(REGION.id), loadAccount()?.username)
+          : undefined,
       })
       if (!live || !s) return
       setStanding(s)

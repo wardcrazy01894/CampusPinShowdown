@@ -265,8 +265,13 @@ offline or a non-official game → the line and button are simply absent.
   (`{ current, best, last }`, bounded by `validateStreakClaim`) and the worker
   merges it into its row (`absorbStreak`, same rule as an account fold), so
   after any successful submit the server's count — the one the board shows —
-  is never behind the device's. The max remains for the days in between — the server table is empty on launch day and misses any day
-  a submit failed, so "prefer server" would drop a real streak.
+  is never behind the device's. A claim is unverifiable, like the scores, so
+  an anonymous device can now state a streak (before, only `/me` took one);
+  it is bounded to the days the game has existed. Signed in, a save last
+  synced to a different account sends none (`submitClaim`). The max stays for
+  the time before a submit lands: the server table was empty on launch day
+  and misses any day a submit failed, so "prefer server" would drop a real
+  streak.
 - **Retention:** `scores` older than 90 days are pruned **lazily** — on a
   submit, at most once per UTC day (`pruneIfDue`, marker in the `meta` table)
   — because the Cloudflare account is on the Workers Free plan (5 cron

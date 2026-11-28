@@ -434,7 +434,16 @@ export async function foldIntoAccount(db, board, accountId, from, now) {
  * validateStreakClaim. Returns `{ current, best }`.
  */
 export async function absorbStreak(db, board, key, incoming, now) {
-  const next = mergeStreaks(await streakRow(db, board, key), incoming)
+  const stored = await streakRow(db, board, key)
+  const next = mergeStreaks(stored, incoming)
+  // The usual case on a submit: the claim adds nothing — skip the write.
+  if (
+    stored &&
+    stored.current === next.current &&
+    stored.best === next.best &&
+    stored.last_played_date === next.last_played_date
+  )
+    return { current: next.current, best: next.best }
   await db
     .prepare(
       `INSERT INTO streaks (board, client_id, current, best, last_played_date, updated_at)

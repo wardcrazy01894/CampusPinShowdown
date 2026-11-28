@@ -103,6 +103,41 @@ describe('a submit carries the device’s own streak', () => {
     }
   })
 
+  it('a failure while merging the claim keeps the streak the server already advanced', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const prepare = env.DB.prepare
+    let streakReads = 0
+    env.DB.prepare = (sql) => {
+      // 1st streak read = updateStreak's; the 2nd is the claim merge's.
+      if (/SELECT current, best, last_played_date FROM streaks/.test(sql))
+        if (++streakReads === 2) throw new Error('D1 hiccup')
+      return prepare(sql)
+    }
+    const r = await submit({
+      clientId: COMPUTER,
+      streak: { current: 5, best: 5, last: TODAY },
+    })
+    expect(r).toMatchObject({ status: 200, rank: 1, total: 1 })
+    expect(r.streak).toEqual({ current: 1, best: 1 })
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('a claim that adds nothing costs no extra write', async () => {
+    const prepare = env.DB.prepare
+    let streakWrites = 0
+    env.DB.prepare = (sql) => {
+      if (/INSERT INTO streaks/.test(sql)) streakWrites++
+      return prepare(sql)
+    }
+    const r = await submit({
+      clientId: COMPUTER,
+      streak: { current: 1, best: 1, last: TODAY },
+    })
+    expect(r.streak).toEqual({ current: 1, best: 1 })
+    expect(streakWrites).toBe(1) // updateStreak's own
+  })
+
   it('a signed-in submit folds the claim into the ACCOUNT’s streak', async () => {
     const reg = await call('/register', { username: 'spicy_al', pass: PASS })
     const r = await submit({
