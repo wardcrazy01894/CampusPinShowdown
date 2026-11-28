@@ -20,7 +20,7 @@
 
 import { log } from './log'
 // Type-only (erased at build), so no import cycle with account.ts.
-import type { RoundTuple } from './account'
+import type { RoundTuple, ServerStreak } from './account'
 
 /** The one board today. Column is in the worker's primary key so a second
  *  region later is independent by construction. */
@@ -165,6 +165,10 @@ interface SubmitArgs {
   /** Each round's pin and points (sync.ts:roundsOf), so the account's other
    *  devices can show this finished day. */
   rounds?: RoundTuple[]
+  /** The device's own local streak (sync.ts:streakClaim). The server merges
+   *  it into its count, so a day whose submit failed cannot leave the server
+   *  — and the board — behind the streak this device shows. */
+  streak?: ServerStreak
   /** Submit even when a standing is cached for this day + lineup (sync.ts
    *  handing a day played before signing in to the account). */
   force?: boolean
@@ -179,6 +183,7 @@ export function buildSubmitPayload(args: SubmitArgs) {
     clientId: getClientId(),
     lineup: args.lineup,
     rounds: args.rounds,
+    streak: args.streak,
     token: args.token,
     turnstileToken: args.turnstileToken,
   }

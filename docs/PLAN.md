@@ -261,7 +261,11 @@ offline or a non-official game → the line and button are simply absent.
 - **Server streak** (`streaks` table, survives the 90-day prune; never
   rewinds on an older-dated submission): returned with the standing. The
   results screen shows the **larger of local and server per field**
-  (`mergeStreak`) — the server table is empty on launch day and misses any day
+  (`mergeStreak`). Each submit also carries the device's own streak
+  (`{ current, best, last }`, bounded by `validateStreakClaim`) and the worker
+  merges it into its row (`absorbStreak`, same rule as an account fold), so
+  after any successful submit the server's count — the one the board shows —
+  is never behind the device's. The max remains for the days in between — the server table is empty on launch day and misses any day
   a submit failed, so "prefer server" would drop a real streak.
 - **Retention:** `scores` older than 90 days are pruned **lazily** — on a
   submit, at most once per UTC day (`pruneIfDue`, marker in the `meta` table)

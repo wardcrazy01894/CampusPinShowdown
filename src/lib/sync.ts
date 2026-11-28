@@ -318,6 +318,7 @@ export async function syncProgress(input: {
       score: u.score,
       lineup: u.lineup,
       rounds: u.rounds,
+      streak: streakClaim(plan.state.streak),
       token,
       official: true,
       // The cached standing only says the DEVICE submitted this day.

@@ -60,6 +60,64 @@ const submit = (over) =>
   })
 const board = () => call(`/?board=usa&date=${TODAY}`, null, 'GET')
 
+describe('a submit carries the device’s own streak', () => {
+  it('a streak the server missed days of is restored — and shows on the board', async () => {
+    // The device has played five days running, but only today's submit got
+    // through (the others failed: offline, rate-limited, an outage).
+    const r = await submit({
+      clientId: COMPUTER,
+      streak: { current: 5, best: 9, last: TODAY },
+    })
+    expect(r.streak).toEqual({ current: 5, best: 9 })
+    expect(await board()).toMatchObject({ scores: [400], streaks: [5] })
+  })
+
+  it('yesterday’s local streak (sent before today was counted) continues it', async () => {
+    const r = await submit({
+      clientId: COMPUTER,
+      streak: { current: 4, best: 4, last: YESTERDAY },
+    })
+    expect(r.streak).toEqual({ current: 5, best: 5 })
+  })
+
+  it('never lowers what the server has, and ignores junk or a lapsed streak', async () => {
+    await submit({
+      clientId: COMPUTER,
+      streak: { current: 6, best: 6, last: TODAY },
+    })
+    // A device whose local save was reset claims less: the server's stands.
+    const lower = await submit({
+      clientId: COMPUTER,
+      streak: { current: 1, best: 1, last: TODAY },
+    })
+    expect(lower.streak).toEqual({ current: 6, best: 6 })
+    for (const streak of [
+      'nope',
+      { current: 99999, best: 99999, last: TODAY }, // longer than the game has existed
+      { current: 3, best: 2, last: TODAY }, // best below current
+      { current: 3, best: 3, last: '2999-01-01' }, // the future
+    ]) {
+      const r = await submit({ clientId: PHONE, streak })
+      expect(r.status).toBe(200)
+      expect(r.streak).toEqual({ current: 1, best: 1 })
+    }
+  })
+
+  it('a signed-in submit folds the claim into the ACCOUNT’s streak', async () => {
+    const reg = await call('/register', { username: 'spicy_al', pass: PASS })
+    const r = await submit({
+      token: reg.token,
+      clientId: COMPUTER,
+      streak: { current: 5, best: 5, last: TODAY },
+    })
+    expect(r.streak).toEqual({ current: 5, best: 5 })
+    expect((await call('/me', { token: reg.token })).streak).toMatchObject({
+      current: 5,
+      best: 5,
+    })
+  })
+})
+
 describe('register', () => {
   it('creates the account and signs this device in', async () => {
     const r = await call('/register', {

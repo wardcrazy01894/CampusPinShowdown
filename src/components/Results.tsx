@@ -37,7 +37,7 @@ import {
 } from '../lib/leaderboard'
 import { Leaderboard } from './Leaderboard'
 import { accountsEnabled, loadAccount } from '../lib/account'
-import { roundsOf } from '../lib/sync'
+import { roundsOf, streakClaim } from '../lib/sync'
 import { tierStats, formatTierStats } from '../lib/stats'
 
 /** Whether the leaderboard endpoint is configured at build time. */
@@ -136,6 +136,9 @@ export function Results({
         // devices show this finished day (lib/sync.ts).
         token: loadAccount()?.token,
         rounds: roundsOf(results),
+        // The local streak rides along so the server's count (the one the
+        // board shows) can never fall behind it after a failed submit.
+        streak: official ? streakClaim(loadState(REGION.id).streak) : undefined,
       })
       if (!live || !s) return
       setStanding(s)

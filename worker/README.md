@@ -36,10 +36,13 @@ with KnowYourCity's `kyc-leaderboard` (the code is a port of it).
 
 Request/response shape:
 
-- **Submit:** `POST { board: "usa", date, score, clientId, lineup, rounds?, token?, turnstileToken? }`
+- **Submit:** `POST { board: "usa", date, score, clientId, lineup, rounds?, streak?, token?, turnstileToken? }`
   → `{ ok, rank, total, streak? }` (`streak` = `{ current, best }`). `rounds`
   is `[[lat, lng, score, hinted], …]` (five, adding up to `score`); with a
-  valid session `token` the score is the account's.
+  valid session `token` the score is the account's. `streak` is the device's
+  own local streak `{ current, best, last }`; a plausible one is merged into
+  the server's row, so a day whose submit never arrived cannot leave the
+  server's streak (the one the board shows) behind the player's.
 - **View:** `GET ?board=usa&date=` → `{ ok, total, scores[], names[], streaks[] }`
   — the day's top 100 best-per-player scores (desc); `names[i]` is the display
   name of a signed-in player, `''` otherwise; `streaks[i]` is that player's
