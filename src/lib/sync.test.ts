@@ -14,6 +14,7 @@ import {
   gameFromDay,
   planSync,
   streakClaim,
+  submitClaim,
   syncProgress,
   type ServerDay,
 } from './sync'
@@ -144,6 +145,24 @@ describe('mergeServerStreak', () => {
         last: TODAY,
       }),
     ).toEqual(streak(12, TODAY, 14))
+  })
+})
+
+describe('submitClaim', () => {
+  const s = streak(5, TODAY, 9)
+  const claim = { current: 5, best: 9, last: TODAY }
+  it('an anonymous device vouches for its own streak', () => {
+    expect(submitClaim({ streak: s })).toEqual(claim)
+  })
+  it('signed in: only a save that is this account’s (or nobody’s yet)', () => {
+    expect(submitClaim({ streak: s }, 'spicy_al')).toEqual(claim)
+    expect(submitClaim({ streak: s, owner: 'spicy_al' }, 'spicy_al')).toEqual(
+      claim,
+    )
+    // Someone else's save on a shared device must not inflate this account.
+    expect(
+      submitClaim({ streak: s, owner: 'someone_else' }, 'spicy_al'),
+    ).toBeUndefined()
   })
 })
 

@@ -421,7 +421,29 @@ export async function foldIntoAccount(db, board, accountId, from, now) {
       .run()
   }
   if (!incoming) return
-  const next = mergeStreaks(await streakRow(db, board, key), incoming)
+  await absorbStreak(db, board, key, incoming, now)
+}
+
+/**
+ * Merge `incoming` (a validated streak claim, or another row) into the
+ * streak stored for player `key` (mergeStreaks) and write the result. Used
+ * when an account takes over a device, and on every submit that carries the
+ * device's own local streak — so a day whose submit never reached the server
+ * (offline, rate-limited, an outage) cannot leave the server's count behind
+ * the player's real one. Unverifiable, like the scores; bounded by
+ * validateStreakClaim. Returns `{ current, best }`.
+ */
+export async function absorbStreak(db, board, key, incoming, now) {
+  const stored = await streakRow(db, board, key)
+  const next = mergeStreaks(stored, incoming)
+  // The usual case on a submit: the claim adds nothing — skip the write.
+  if (
+    stored &&
+    stored.current === next.current &&
+    stored.best === next.best &&
+    stored.last_played_date === next.last_played_date
+  )
+    return { current: next.current, best: next.best }
   await db
     .prepare(
       `INSERT INTO streaks (board, client_id, current, best, last_played_date, updated_at)
@@ -434,6 +456,7 @@ export async function foldIntoAccount(db, board, accountId, from, now) {
     )
     .bind(board, key, next.current, next.best, next.last_played_date, now)
     .run()
+  return { current: next.current, best: next.best }
 }
 
 function parseRounds(text) {

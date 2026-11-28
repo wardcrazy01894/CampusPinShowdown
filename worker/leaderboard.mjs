@@ -67,6 +67,7 @@ import {
   renameAccount,
   changeAccountPassword,
   foldIntoAccount,
+  absorbStreak,
   readProgress,
 } from './accounts-lib.mjs'
 
@@ -351,6 +352,27 @@ export default {
       let streak
       try {
         streak = await updateStreak(env.DB, v.value, now)
+        // The device's own local streak rides along: where the server missed
+        // days (a submit that never arrived), the longer real one wins — so
+        // the board never shows less than the player's results screen does.
+        // Its own try: a failure here must not drop the streak just advanced.
+        const claim = validateStreakClaim(body?.streak, new Date(now))
+        if (claim) {
+          try {
+            streak = await absorbStreak(
+              env.DB,
+              v.value.board,
+              v.value.clientId,
+              claim,
+              now,
+            )
+          } catch (e) {
+            console.warn('leaderboard streak claim failed', {
+              board: v.value.board,
+              error: String(e),
+            })
+          }
+        }
       } catch (e) {
         // A PERSISTENT streak failure (e.g. a missing migration) would
         // silently strip everyone's streak — make it visible.
