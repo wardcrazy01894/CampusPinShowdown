@@ -210,10 +210,12 @@ describe('fetchLeaderboard', () => {
       }),
     )
     // A worker from before accounts sends no names: every row is anonymous.
+    // One from before board streaks sends none either: every streak is 0.
     expect(await fetchLeaderboard('2026-10-29')).toEqual({
       total: 9,
       scores: [500, 480],
       names: ['', ''],
+      streaks: [0, 0],
     })
     expect(calledUrl).toContain(`board=${BOARD}`)
     expect(calledUrl).toContain('date=2026-10-29')
@@ -231,6 +233,7 @@ describe('fetchLeaderboard names', () => {
           total: 3,
           scores: [500, 'junk', 480],
           names: ['Spicy Al', 'Dropped', 7],
+          streaks: [12, 99, 3],
         }),
       })),
     )
@@ -238,7 +241,26 @@ describe('fetchLeaderboard names', () => {
       total: 3,
       scores: [500, 480],
       names: ['Spicy Al', ''],
+      streaks: [12, 3],
     })
+  })
+
+  it('reads a malformed streak as 0 (never a negative, fraction or string)', async () => {
+    vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example/')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          total: 4,
+          scores: [500, 480, 460, 440],
+          streaks: ['7', -2, 2.5],
+        }),
+      })),
+    )
+    expect((await fetchLeaderboard('2026-10-29'))?.streaks).toEqual([
+      0, 0, 0, 0,
+    ])
   })
 })
 
@@ -302,10 +324,10 @@ describe('mergeStreak', () => {
 describe('buildLeaderboardRows', () => {
   it('ranks highest-first with ties sharing a rank and flags the viewer once', () => {
     expect(buildLeaderboardRows([420, 480, 480, 300])).toEqual([
-      { rank: 1, score: 480, name: '', you: false },
-      { rank: 1, score: 480, name: '', you: false },
-      { rank: 3, score: 420, name: '', you: false },
-      { rank: 4, score: 300, name: '', you: false },
+      { rank: 1, score: 480, name: '', streak: 0, you: false },
+      { rank: 1, score: 480, name: '', streak: 0, you: false },
+      { rank: 3, score: 420, name: '', streak: 0, you: false },
+      { rank: 4, score: 300, name: '', streak: 0, you: false },
     ])
     const rows = buildLeaderboardRows([480, 420, 420], [420])
     expect(rows.filter((r) => r.you)).toHaveLength(1)
@@ -321,8 +343,22 @@ describe('buildLeaderboardRows with names', () => {
     expect(
       buildLeaderboardRows([420, 480], [], ['Late Larry', 'Spicy Al']),
     ).toEqual([
-      { rank: 1, score: 480, name: 'Spicy Al', you: false },
-      { rank: 2, score: 420, name: 'Late Larry', you: false },
+      { rank: 1, score: 480, name: 'Spicy Al', streak: 0, you: false },
+      { rank: 2, score: 420, name: 'Late Larry', streak: 0, you: false },
+    ])
+  })
+  it('carries each streak on its row, in rank order', () => {
+    expect(
+      buildLeaderboardRows(
+        [420, 480],
+        [],
+        ['Late Larry', 'Spicy Al'],
+        '',
+        [3, 12],
+      ).map((r) => [r.name, r.streak]),
+    ).toEqual([
+      ['Spicy Al', 12],
+      ['Late Larry', 3],
     ])
   })
   it('among tied scores, highlights the row with the viewer’s own name', () => {

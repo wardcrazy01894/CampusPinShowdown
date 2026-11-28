@@ -280,13 +280,20 @@ export const TOP_LIMIT = 100
  * One row per PLAYER (their best). `names` runs parallel to `scores`: the
  * display name of a signed-in player, '' for an anonymous device. Never ids,
  * usernames or tokens. (`scores` keeps its shape so a page cached from before
- * accounts still reads the board.)
+ * accounts still reads the board.) `streaks` runs parallel too: the player's
+ * current streak, but only on the latest day they played — an older day's
+ * board, or a player with no streak row, gets 0, since streak history is not
+ * kept.
  */
 export async function topScores(db, board, date, limit = TOP_LIMIT) {
   const list = db
     .prepare(
-      `SELECT MAX(s.score) AS score, COALESCE(a.name, '') AS name
+      `SELECT MAX(s.score) AS score, COALESCE(a.name, '') AS name,
+         COALESCE(MAX(CASE WHEN st.last_played_date = s.date
+                           THEN st.current END), 0) AS streak
        FROM scores s LEFT JOIN accounts a ON s.client_id = 'acct:' || a.id
+         LEFT JOIN streaks st
+           ON st.board = s.board AND st.client_id = s.client_id
        WHERE s.board = ?1 AND s.date = ?2
        GROUP BY s.client_id
        ORDER BY score DESC, MIN(s.created_at), s.client_id LIMIT ?3`,
@@ -305,6 +312,7 @@ export async function topScores(db, board, date, limit = TOP_LIMIT) {
     names: listRes.results.map((r) =>
       typeof r.name === 'string' ? r.name : '',
     ),
+    streaks: listRes.results.map((r) => Number(r.streak) || 0),
   }
 }
 

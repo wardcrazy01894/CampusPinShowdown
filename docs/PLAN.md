@@ -240,8 +240,13 @@ offline or a non-official game → the line and button are simply absent.
   (`cps:clientId`). A signed-in player (§Accounts below) is identified by
   their account instead, and their row on the board carries their **display
   name**; anonymous rows show rank and score only. The read returns
-  `{ total, scores[], names[] }` (`names` parallel to `scores`, `''` for an
-  anonymous row) — never ids, usernames or tokens.
+  `{ total, scores[], names[], streaks[] }` (`names` parallel to `scores`,
+  `''` for an anonymous row) — never ids, usernames or tokens.
+- **Streaks on the board:** `streaks[i]` is that player's current
+  server-side streak, and a row shows it as 🔥N next to the name from 2 days
+  up (anonymous rows too). It is the streak as of the latest day the player
+  played: a board for an older day shows none, since streak history is not
+  kept. A page talking to a worker from before this reads every streak as 0.
 - **One board** (`usa`), in the primary key so a second region later is
   independent by construction. **Date** is the player's local puzzle day
   (everyone who played "2026-10-29" played the same five towns); the worker

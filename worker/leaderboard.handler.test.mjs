@@ -141,6 +141,8 @@ describe('leaderboard worker handler', () => {
       scores: [480, 455, 420],
       // Anonymous devices have no name ('' → the board shows none).
       names: ['', '', ''],
+      // No streak row → 0 (the board shows a streak only above 1).
+      streaks: [0, 0, 0],
     })
   })
 

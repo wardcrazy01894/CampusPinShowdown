@@ -747,6 +747,9 @@ body,
 .board__who {
   opacity: 0.9;
 }
+.board__streak {
+  white-space: nowrap;
+}
 .board__you,
 .board__placed {
   color: var(--link);

@@ -40,9 +40,10 @@ Request/response shape:
   → `{ ok, rank, total, streak? }` (`streak` = `{ current, best }`). `rounds`
   is `[[lat, lng, score, hinted], …]` (five, adding up to `score`); with a
   valid session `token` the score is the account's.
-- **View:** `GET ?board=usa&date=` → `{ ok, total, scores[], names[] }` — the
-  day's top 100 best-per-player scores (desc); `names[i]` is the display name
-  of a signed-in player, `''` otherwise.
+- **View:** `GET ?board=usa&date=` → `{ ok, total, scores[], names[], streaks[] }`
+  — the day's top 100 best-per-player scores (desc); `names[i]` is the display
+  name of a signed-in player, `''` otherwise; `streaks[i]` is that player's
+  current streak when `date` is the latest day they played, else `0`.
 - **Accounts** (all `POST`, JSON; the last path segment is the route; a token
   never travels in a URL):
   - `/register { username, pass, name?, clientId? }` → `{ ok, token, username, name }`
