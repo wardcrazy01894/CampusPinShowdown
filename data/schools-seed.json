@@ -848,7 +848,14 @@
   },
   {
     "school": "Syracuse University",
-    "funFact": "The JMA Wireless Dome is the largest domed stadium on any campus. Syracuse is the only major school whose sole official color is simply 'orange,' adopted in 1890."
+    "funFact": "The JMA Wireless Dome is the largest domed stadium on any campus. Syracuse is the only major school whose sole official color is simply 'orange,' adopted in 1890.",
+    "alumni": [
+      "Joe Biden (President of the United States)",
+      "Lou Reed (rock musician)",
+      "Vera Farmiga (actress)",
+      "Peter Falk (actor)",
+      "Joyce Carol Oates (author)"
+    ]
   },
   {
     "school": "Talladega College",
