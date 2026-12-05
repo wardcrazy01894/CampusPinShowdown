@@ -240,6 +240,13 @@ plausible numbers (founded 1600–2026, undergrad 100–200k, rank 1–500 on a 
 (an enrollment figure > 95 %, undergrad > 75 %, division > 90 %, founded > 95 %, alumni > 80 %, mascot > 70 %) so
 a parser regression cannot ship a card full of blanks.
 
+**Hand-kept alumni lists.** A seed `alumni` override wins over Wikidata on
+every rebuild. The University of Michigan's list is one of these on purpose:
+it puts "Spicy Al (all around great guy)" first, at the owner's request
+(issue #50), followed by the top four Wikidata names at the time. A test in
+`src/lib/schoolsFile.test.ts` keeps him first in both the seed and
+`public/schools.json`.
+
 ### Adding a school
 
 Adding a town (above) adds a prompt school; the guard test and the build
