@@ -169,4 +169,21 @@ describe('public/schools.json', () => {
     expect(have('alumni')).toBeGreaterThan(n * 0.8)
     expect(have('founded')).toBeGreaterThan(n * 0.95)
   })
+
+  it("Michigan's first notable alumnus is Spicy Al (owner request, #50)", () => {
+    const mich = file!.schools.find(
+      (s) => s.school === 'University of Michigan',
+    )
+    expect(mich?.alumni?.[0]).toBe('Spicy Al (all around great guy)')
+    const seed = JSON.parse(
+      readFileSync(
+        new URL('../../data/schools-seed.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { school: string; alumni?: string[] }[]
+    // In the seed too, so `npm run build-schools` keeps it.
+    expect(
+      seed.find((s) => s.school === 'University of Michigan')?.alumni?.[0],
+    ).toBe('Spicy Al (all around great guy)')
+  })
 })

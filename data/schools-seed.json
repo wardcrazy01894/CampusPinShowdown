@@ -1080,7 +1080,14 @@
   },
   {
     "school": "University of Michigan",
-    "funFact": "Michigan Stadium, 'the Big House,' is the largest stadium in the Western Hemisphere. JFK announced the Peace Corps on the steps of the Michigan Union in 1960."
+    "funFact": "Michigan Stadium, 'the Big House,' is the largest stadium in the Western Hemisphere. JFK announced the Peace Corps on the steps of the Michigan Union in 1960.",
+    "alumni": [
+      "Spicy Al (all around great guy)",
+      "Gerald Ford (president of the United States)",
+      "Arthur Miller (playwright and essayist)",
+      "Michael Phelps (swimmer)",
+      "Larry Page (computer scientist and Internet entrepreneur)"
+    ]
   },
   {
     "school": "University of Minnesota",
