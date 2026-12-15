@@ -60,7 +60,7 @@ describe('MapGuess Leaflet lifecycle', () => {
     expect(container.querySelectorAll('.leaflet-map-pane')).toHaveLength(1)
   })
 
-  it('reveals "Name, ST" (not the full state) and does not leak layers across rounds', () => {
+  it('reveals "Name, ST" (not the full state) and does not leak layers across rounds', async () => {
     const { container, rerender } = render(
       <StrictMode>
         <MapGuess
@@ -98,7 +98,13 @@ describe('MapGuess Leaflet lifecycle', () => {
     expect(
       container.querySelectorAll('.leaflet-overlay-pane path'),
     ).toHaveLength(0)
-    expect(container.querySelectorAll('.leaflet-tooltip')).toHaveLength(0)
+    // Leaflet fades a closing tooltip out and detaches it 200ms later whenever
+    // it detects CSS 3D support, as every real browser has. jsdom >= 31.1 ships
+    // WebKitCSSMatrix, so the test env now takes that path too: wait for the
+    // removal instead of asserting it synchronously.
+    await waitFor(() =>
+      expect(container.querySelectorAll('.leaflet-tooltip')).toHaveLength(0),
+    )
     expect(container.querySelectorAll('.leaflet-map-pane')).toHaveLength(1)
   })
 
