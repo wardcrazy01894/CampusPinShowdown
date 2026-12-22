@@ -13,7 +13,8 @@ dataset. This file is the contract for how changes get made.
     `prettier --check`, `vite build`.
   - **test** — `vitest run`. No test may pass or fail on how long it took: a
     time limit is there to stop a hang, and is set far above any real run
-    (`testTimeout` in `vite.config.ts`).
+    (`testTimeout` in `vite.config.ts`). A test that hits the limit is
+    run once more; any other failure is never retried.
   - **secret scan** — gitleaks over the branch history.
 - Branches are **deleted automatically on merge**. Use short-lived feature
   branches: `feat/…`, `fix/…`, `chore/…`, `docs/…`.
