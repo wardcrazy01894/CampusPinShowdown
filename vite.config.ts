@@ -52,5 +52,7 @@ export default defineConfig({
     // One more go for a test that hit the limit, and only for that: a real
     // failure is never retried, so retrying cannot hide a wrong answer.
     retry: { count: 1, condition: /timed out in \d+ms/ },
+    // The same rule for Testing Library's one-second waits.
+    setupFiles: ['src/test/setup.ts'],
   },
 })
