@@ -16,7 +16,7 @@
  * never an error that blocks the results screen.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_ROUND_SCORE } from '../lib/scoring'
 import { ROUNDS_PER_DAY, puzzleNumber } from '../lib/daily'
 import {
@@ -74,11 +74,13 @@ export function Leaderboard({
   const [state, setState] = useState<LoadState>({ phase: 'loading' })
   // Index of the row whose guesses are open (one at a time), or null.
   const [open, setOpen] = useState<number | null>(null)
-  /** That row's pins over the viewer's towns, or null when it can't open. */
-  const guessesOf = (r: LeaderboardRow): RoundResult[] | null =>
-    towns && bounds && lineup && r.lineup === lineup
-      ? resultsFromRounds(towns, r.rounds)
-      : null
+  /** Whether that row's pins can be shown over the viewer's towns. */
+  const canOpen = (r: LeaderboardRow): boolean =>
+    !!towns &&
+    !!bounds &&
+    !!lineup &&
+    r.lineup === lineup &&
+    resultsFromRounds(towns, r.rounds) !== null
   const maxTotal = ROUNDS_PER_DAY * MAX_ROUND_SCORE
 
   useEffect(() => {
@@ -154,8 +156,8 @@ export function Leaderboard({
         <>
           <ol className="board__rows">
             {state.rows.map((r, i) => {
-              const guesses = guessesOf(r)
-              const isOpen = guesses !== null && open === i
+              const openable = canOpen(r)
+              const isOpen = openable && open === i
               const who = (
                 <>
                   {medal(r.rank)} {ordinal(r.rank)}
@@ -173,42 +175,50 @@ export function Leaderboard({
                   {r.you && <span className="board__you"> · you</span>}
                 </>
               )
+              const score = (
+                <span className="board__score">
+                  {r.score.toLocaleString('en-US')}{' '}
+                  <span className="board__max">
+                    / {maxTotal.toLocaleString('en-US')}
+                  </span>
+                </span>
+              )
+              const rowClass = r.you
+                ? 'board__row board__row--you'
+                : 'board__row'
               return (
                 <li key={i} className="board__item">
-                  <div
-                    className={
-                      r.you ? 'board__row board__row--you' : 'board__row'
-                    }
-                  >
-                    {guesses ? (
-                      <button
-                        type="button"
-                        className="board__who board__open"
-                        aria-expanded={isOpen}
-                        title="See guesses"
-                        onClick={() => setOpen(isOpen ? null : i)}
-                      >
+                  {openable ? (
+                    // The WHOLE row is the button (a finger-sized target),
+                    // not just the name.
+                    <button
+                      type="button"
+                      className={`${rowClass} board__open`}
+                      aria-expanded={isOpen}
+                      title="See guesses"
+                      onClick={() => setOpen(isOpen ? null : i)}
+                    >
+                      <span className="board__who">
                         {who}
                         <span className="board__caret" aria-hidden="true">
                           {isOpen ? ' ▴' : ' ▾'}
                         </span>
-                      </button>
-                    ) : (
-                      <span className="board__who">{who}</span>
-                    )}
-                    <span className="board__score">
-                      {r.score.toLocaleString('en-US')}{' '}
-                      <span className="board__max">
-                        / {maxTotal.toLocaleString('en-US')}
                       </span>
-                    </span>
-                  </div>
-                  {isOpen && bounds && (
+                      {score}
+                    </button>
+                  ) : (
+                    <div className={rowClass}>
+                      <span className="board__who">{who}</span>
+                      {score}
+                    </div>
+                  )}
+                  {isOpen && towns && bounds && (
                     <Guesses
                       dateKey={dateKey}
                       bounds={bounds}
                       basemap={basemap}
-                      results={guesses}
+                      towns={towns}
+                      rounds={r.rounds}
                     />
                   )}
                 </li>
@@ -240,16 +250,31 @@ function Guesses({
   dateKey,
   bounds,
   basemap,
-  results,
+  towns,
+  rounds,
 }: {
   dateKey: string
   bounds: [[number, number], [number, number]]
   basemap: Basemap
-  results: RoundResult[]
+  towns: Town[]
+  rounds: LeaderboardRow['rounds']
 }) {
+  // Memoised: RecapMap redraws and re-fits whenever `results` changes
+  // identity, which would snap a map the player has zoomed back to the whole
+  // day on any re-render of the screen above.
+  const results = useMemo<RoundResult[]>(
+    () => resultsFromRounds(towns, rounds) ?? [],
+    [towns, rounds],
+  )
+  // Opening a row lower down closes the one above it, which shifts the page:
+  // keep the newly opened panel in view (jsdom has no scrollIntoView).
+  const ref = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
   return (
-    <div className="board__guesses">
-      <div className="map-wrap board__map">
+    <div className="board__guesses" ref={ref}>
+      <div className="map-wrap">
         <RecapMap bounds={bounds} results={results} basemap={basemap} />
       </div>
       <ol className="board__guess-list">

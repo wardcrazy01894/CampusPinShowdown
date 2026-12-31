@@ -10,7 +10,7 @@
  * share card until the player follows or hides it.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RoundResult } from '../types'
 import { MAX_ROUND_SCORE, formatDistance, scoreEmoji } from '../lib/scoring'
 import { buildShareString } from '../lib/share'
@@ -267,6 +267,9 @@ export function Results({
     }
   }
 
+  // Stable identity: the board's guesses map redraws when its towns change.
+  const towns = useMemo(() => results.map((r) => r.town), [results])
+
   if (showBoard) {
     return (
       <Leaderboard
@@ -276,7 +279,7 @@ export function Results({
         onClose={() => setShowBoard(false)}
         // The towns just played: rows played on the same lineup can open to
         // show that player's guesses.
-        towns={results.map((r) => r.town)}
+        towns={towns}
         lineup={lineup}
         bounds={bounds}
         basemap={basemap}

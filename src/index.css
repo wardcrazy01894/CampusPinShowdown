@@ -740,19 +740,22 @@ body,
 .board__item + .board__item .board__row {
   box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.05);
 }
-/* A row whose guesses can be opened: the name side is a button. */
+/* A row whose guesses can be opened: the WHOLE row is a button (a
+   finger-sized target). Declared before .board__row--you so the viewer's
+   highlight still wins over this reset. */
 .board__open {
+  width: 100%;
   background: transparent;
   border: none;
-  padding: 0;
   font: inherit;
+  font-variant-numeric: tabular-nums;
   color: inherit;
   text-align: left;
   cursor: pointer;
 }
 .board__open:hover,
 .board__open:focus-visible {
-  color: var(--link);
+  background: var(--surface-strong);
 }
 .board__caret {
   color: var(--link);

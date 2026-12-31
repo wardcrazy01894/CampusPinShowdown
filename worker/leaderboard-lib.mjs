@@ -322,28 +322,59 @@ export const TOP_LIMIT = 100
  * score distribution (the list alone stops at `limit`); that is anonymous
  * and rate-limited, and accepted.
  */
+/**
+ * The board's list statement (?1 board, ?2 date, ?3 limit).
+ *
+ * Shape matters for cost — D1 bills rows READ, and the Free plan's daily
+ * allowance is shared with score submits and accounts:
+ *   1. `top` makes ONE pass over the day's rows to find each player's best
+ *      and keeps the first ?3.
+ *   2. Everything else is looked up BY KEY for those ?3 players only: the
+ *      account name (integer primary key), the streak (primary key), and
+ *      the best row's lineup + rounds (the scores primary-key prefix
+ *      board, date, client_id).
+ * The `+` in `ORDER BY +b.score` is deliberate: without it SQLite picks
+ * idx_scores_rank (board, date, score) to satisfy the ORDER BY and walks the
+ * whole day's scores for every player — 620k rows per read at 750 players
+ * (PR #78 review). leaderboard-db.test.mjs pins the query plan.
+ *
+ * `best` is json_array(lineup, rounds) so both come from the SAME row: the
+ * player's highest score, earliest first on a tie.
+ */
+export const TOP_SCORES_SQL = `
+  WITH top AS (
+    SELECT s.client_id AS client_id, MAX(s.score) AS score,
+           MIN(s.created_at) AS first_at
+    FROM scores s
+    WHERE s.board = ?1 AND s.date = ?2
+    GROUP BY s.client_id
+    ORDER BY score DESC, first_at, s.client_id LIMIT ?3
+  )
+  SELECT t.score AS score,
+    COALESCE((SELECT a.name FROM accounts a
+              WHERE t.client_id LIKE 'acct:%'
+                AND a.id = CAST(substr(t.client_id, 6) AS INTEGER)), '') AS name,
+    COALESCE((SELECT st.current FROM streaks st
+              WHERE st.board = ?1 AND st.client_id = t.client_id
+                AND st.last_played_date = ?2), 0) AS streak,
+    (SELECT json_array(b.lineup, b.rounds) FROM scores b
+       WHERE b.board = ?1 AND b.date = ?2 AND b.client_id = t.client_id
+       ORDER BY +b.score DESC, b.created_at LIMIT 1) AS best
+  FROM top t
+  ORDER BY t.score DESC, t.first_at, t.client_id`
+
+/** `best` (json_array(lineup, rounds) as text) → [lineup, rounds | null]. */
+function parseBest(text) {
+  try {
+    const [lineup, rounds] = JSON.parse(text)
+    return [typeof lineup === 'string' ? lineup : '', parseRounds(rounds)]
+  } catch {
+    return ['', null]
+  }
+}
+
 export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
-  const list = db
-    .prepare(
-      `SELECT MAX(s.score) AS score, COALESCE(a.name, '') AS name,
-         COALESCE(MAX(CASE WHEN st.last_played_date = s.date
-                           THEN st.current END), 0) AS streak,
-         (SELECT b.rounds FROM scores b
-            WHERE b.board = s.board AND b.date = s.date
-              AND b.client_id = s.client_id
-            ORDER BY b.score DESC, b.created_at LIMIT 1) AS rounds,
-         (SELECT b.lineup FROM scores b
-            WHERE b.board = s.board AND b.date = s.date
-              AND b.client_id = s.client_id
-            ORDER BY b.score DESC, b.created_at LIMIT 1) AS lineup
-       FROM scores s LEFT JOIN accounts a ON s.client_id = 'acct:' || a.id
-         LEFT JOIN streaks st
-           ON st.board = s.board AND st.client_id = s.client_id
-       WHERE s.board = ?1 AND s.date = ?2
-       GROUP BY s.client_id
-       ORDER BY score DESC, MIN(s.created_at), s.client_id LIMIT ?3`,
-    )
-    .bind(board, date, limit)
+  const list = db.prepare(TOP_SCORES_SQL).bind(board, date, limit)
   const count = db
     .prepare(
       `SELECT COUNT(DISTINCT client_id) AS total FROM scores
@@ -366,6 +397,7 @@ export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
           )
           .bind(board, date, yourScore)
   const [listRes, countRes] = await db.batch([list, tally])
+  const best = listRes.results.map((r) => parseBest(r.best))
   return {
     ...(yourScore === undefined
       ? {}
@@ -376,10 +408,8 @@ export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
       typeof r.name === 'string' ? r.name : '',
     ),
     streaks: listRes.results.map((r) => Number(r.streak) || 0),
-    lineups: listRes.results.map((r) =>
-      typeof r.lineup === 'string' ? r.lineup : '',
-    ),
-    rounds: listRes.results.map((r) => parseRounds(r.rounds)),
+    lineups: best.map((b) => b[0]),
+    rounds: best.map((b) => b[1]),
   }
 }
 

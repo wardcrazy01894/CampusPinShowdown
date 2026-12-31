@@ -282,7 +282,13 @@ offline or a non-official game → the line and button are simply absent.
   `resultsFromRounds` (`src/lib/sync.ts`); distances are recomputed for
   display, points are the stored ones. The board is reachable only from the
   results screen, so the viewer already knows the answers; the pins are
-  anonymous map points.
+  anonymous map points. (The endpoint itself is public, so today's pins can
+  be read without playing — no more than `public/towns.json` already gives
+  away, with scores client-computed anyway.) **Read cost:** the list
+  statement (`TOP_SCORES_SQL`) makes one pass over the day's rows to pick the
+  top 100, then looks the name, streak and best row up by key for those 100
+  only; a test pins its query plan, because D1 bills rows read and a planner
+  choice of the wrong index costs ~620k rows per read at 750 players.
 - **Server streak** (`streaks` table, survives the 90-day prune; never
   rewinds on an older-dated submission): returned with the standing. The
   results screen shows the **larger of local and server per field**

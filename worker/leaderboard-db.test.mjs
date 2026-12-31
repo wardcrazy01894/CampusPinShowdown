@@ -3,6 +3,7 @@ import { freshDb } from './d1-test-helper.mjs'
 import {
   upsertAndRank,
   topScores,
+  TOP_SCORES_SQL,
   updateStreak,
   pruneOldScores,
   pruneIfDue,
@@ -113,6 +114,68 @@ describe('topScores guesses (what each player pinned)', () => {
     expect(b.scores).toEqual([400, 300])
     expect(b.lineups).toEqual(['aaaa', 'aaaa'])
     expect(b.rounds).toEqual([JSON.parse(best), null])
+  })
+
+  it('a best row with no rounds stays empty even if a lower replay has some', async () => {
+    await submitR('device-A', 400, 'aaaa', null)
+    await submitR('device-A', 350, 'bbbb', R([100, 100, 50, 50, 50]))
+    const b = await topScores(db, 'usa', DAY)
+    expect([b.scores, b.lineups, b.rounds]).toEqual([[400], ['aaaa'], [null]])
+  })
+
+  it('two lineups tied on score: the lineup and the rounds come from one row', async () => {
+    const first = R([100, 100, 100, 50, 50])
+    await upsertAndRank(
+      db,
+      {
+        board: 'usa',
+        date: DAY,
+        clientId: 'device-A',
+        score: 400,
+        lineup: 'bbbb',
+        rounds: first,
+      },
+      NOW,
+    )
+    await upsertAndRank(
+      db,
+      {
+        board: 'usa',
+        date: DAY,
+        clientId: 'device-A',
+        score: 400,
+        lineup: 'aaaa',
+        rounds: R([50, 50, 100, 100, 100]),
+      },
+      NOW + 1,
+    )
+    const b = await topScores(db, 'usa', DAY)
+    expect([b.lineups, b.rounds]).toEqual([['bbbb'], [JSON.parse(first)]]) // earlier wins
+  })
+
+  it('the read looks every per-player value up BY KEY (D1 bills rows read)', () => {
+    const plan = db
+      .prepare('EXPLAIN QUERY PLAN ' + TOP_SCORES_SQL)
+      .bind('usa', DAY, 100)
+      .all()
+      .results.map((r) => r.detail)
+    // One pass over the day's rows to group them…
+    expect(plan).toContain(
+      'SEARCH s USING INDEX sqlite_autoindex_scores_1 (board=? AND date=?)',
+    )
+    // …then keyed lookups only. In particular the best-row lookup must use
+    // the primary key down to client_id, NOT idx_scores_rank (which walks
+    // the whole day's scores once per player).
+    expect(plan).toContain(
+      'SEARCH b USING INDEX sqlite_autoindex_scores_1 (board=? AND date=? AND client_id=?)',
+    )
+    expect(plan).toContain('SEARCH a USING INTEGER PRIMARY KEY (rowid=?)')
+    expect(plan).toContain(
+      'SEARCH st USING INDEX sqlite_autoindex_streaks_1 (board=? AND client_id=?)',
+    )
+    // The only SCAN is over `top` itself (at most the row limit).
+    expect(plan.filter((d) => d.startsWith('SCAN'))).toEqual(['SCAN t'])
+    expect(plan.join('\n')).not.toContain('idx_scores_rank')
   })
 
   it('a stored value that is not a list of rounds comes back as null', async () => {
