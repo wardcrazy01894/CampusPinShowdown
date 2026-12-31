@@ -40,19 +40,6 @@ CREATE TABLE IF NOT EXISTS day_hist (
   PRIMARY KEY (board, date)
 ) WITHOUT ROWID;
 
--- Backfill from the rows already stored. Safe to run again.
-DELETE FROM day_best;
-INSERT INTO day_best (board, date, client_id, score)
-  SELECT board, date, client_id, MAX(score) FROM scores
-  GROUP BY board, date, client_id;
-
-DELETE FROM day_hist;
-INSERT INTO day_hist (board, date, counts)
-  SELECT board, date, json_group_object('s' || score, n) FROM (
-    SELECT board, date, score, COUNT(*) AS n FROM day_best
-    GROUP BY board, date, score
-  ) GROUP BY board, date;
-
 -- Each trigger runs the same five steps for one (board, date, player):
 --   1. take the player out of the count for their recorded best, if any
 --   2. forget the recorded best
@@ -155,3 +142,21 @@ BEGIN
     WHERE board = NEW.board AND date = NEW.date
       AND EXISTS (SELECT 1 FROM day_best WHERE board = NEW.board AND date = NEW.date AND client_id = NEW.client_id);
 END;
+
+-- Backfill from the rows already stored, AFTER the triggers exist: the old
+-- worker keeps taking results while this file runs, and a result that lands
+-- between a backfill and the triggers would be missed for good. OR REPLACE
+-- because a trigger may already have written a row for a player or a day by
+-- the time each statement runs. Safe to run again, and running it again is
+-- also the repair if the counts are ever doubted.
+DELETE FROM day_best;
+INSERT OR REPLACE INTO day_best (board, date, client_id, score)
+  SELECT board, date, client_id, MAX(score) FROM scores
+  GROUP BY board, date, client_id;
+
+DELETE FROM day_hist;
+INSERT OR REPLACE INTO day_hist (board, date, counts)
+  SELECT board, date, json_group_object('s' || score, n) FROM (
+    SELECT board, date, score, COUNT(*) AS n FROM day_best
+    GROUP BY board, date, score
+  ) GROUP BY board, date;
