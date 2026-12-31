@@ -49,7 +49,9 @@ import {
   validateSubmission,
   upsertAndRank,
   validateView,
-  topScores,
+  boardSnapshot,
+  boardView,
+  dropSnapshotIfListed,
   cutoffDateKey,
   pruneOldScores,
   pruneIfDue,
@@ -284,13 +286,14 @@ export default {
       })
       if (!vv.ok) return json({ error: vv.error }, vv.status, headers)
       try {
-        const board = await topScores(
+        // From the stored snapshot (one row), not an exact read of the day.
+        const snap = await boardSnapshot(
           env.DB,
           vv.value.board,
           vv.value.date,
-          undefined,
-          vv.value.score,
+          Date.now(),
         )
+        const board = boardView(snap, vv.value.score)
         return json({ ok: true, ...board }, 200, headers)
       } catch (e) {
         console.error('leaderboard read failed', {
@@ -360,6 +363,21 @@ export default {
         : null
       if (account) v.value.clientId = accountKey(account.id)
       const standing = await upsertAndRank(env.DB, v.value, now)
+      // A score that belongs on the top list drops the board snapshot so the
+      // player sees themselves at once. Best-effort.
+      try {
+        await dropSnapshotIfListed(
+          env.DB,
+          v.value.board,
+          v.value.date,
+          v.value.score,
+        )
+      } catch (e) {
+        console.warn('leaderboard snapshot drop failed', {
+          board: v.value.board,
+          error: String(e),
+        })
+      }
       // Advance the per-player streak. Best-effort: a streak failure must not
       // fail the score submission, so it's caught independently.
       let streak

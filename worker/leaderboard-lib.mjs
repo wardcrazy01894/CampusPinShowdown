@@ -230,6 +230,27 @@ export function validateSubmission(body, now = new Date()) {
 // ---- Queries ----------------------------------------------------------------
 
 /**
+ * The standing right after a submit (?1 board, ?2 date, ?3 player key):
+ * `total` players and how many have a `better` best than this player's.
+ *
+ * ONE pass over the day's rows (D1 bills rows read; this runs on every
+ * submit). The player's own best is a scalar lookup on the primary-key
+ * prefix — `MAX(+score)`: the `+` keeps SQLite from answering MAX() by
+ * walking idx_scores_rank (board, date, score) from the top until it meets
+ * this player. leaderboard-db.test.mjs pins the plan.
+ */
+export const STANDING_SQL = `
+  SELECT COUNT(*) AS total,
+    COALESCE(SUM(score > (SELECT MAX(+score) FROM scores
+                          WHERE board = ?1 AND date = ?2 AND client_id = ?3)), 0)
+      AS better
+  FROM (
+    SELECT MAX(score) AS score FROM scores
+    WHERE board = ?1 AND date = ?2
+    GROUP BY client_id
+  )`
+
+/**
  * UPSERT the player's score for (board, date, client_id, lineup) and read back
  * the standing in one atomic D1 batch. `clientId` is the PLAYER KEY: an
  * anonymous device id, or `acct:<id>` for a signed-in player
@@ -260,20 +281,7 @@ export async function upsertAndRank(
          updated_at = excluded.updated_at`,
     )
     .bind(board, date, clientId, lineup, score, now, rounds)
-  const standing = db
-    .prepare(
-      `WITH best AS (
-         SELECT client_id, MAX(score) AS score FROM scores
-         WHERE board = ?1 AND date = ?2
-         GROUP BY client_id
-       )
-       SELECT
-         (SELECT COUNT(*) FROM best
-            WHERE score > (SELECT score FROM best WHERE client_id = ?3)
-         ) AS better,
-         (SELECT COUNT(*) FROM best) AS total`,
-    )
-    .bind(board, date, clientId)
+  const standing = db.prepare(STANDING_SQL).bind(board, date, clientId)
   const results = await db.batch([upsert, standing])
   const row = results[1].results[0]
   return { rank: Number(row.better) + 1, total: Number(row.total) }
@@ -397,12 +405,19 @@ export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
           )
           .bind(board, date, yourScore)
   const [listRes, countRes] = await db.batch([list, tally])
-  const best = listRes.results.map((r) => parseBest(r.best))
   return {
     ...(yourScore === undefined
       ? {}
       : { rank: (Number(countRes.results[0].better) || 0) + 1 }),
     total: Number(countRes.results[0].total) || 0,
+    ...listPayload(listRes),
+  }
+}
+
+/** TOP_SCORES_SQL rows → the parallel arrays the read returns. */
+function listPayload(listRes) {
+  const best = listRes.results.map((r) => parseBest(r.best))
+  return {
     scores: listRes.results.map((r) => Number(r.score)),
     names: listRes.results.map((r) =>
       typeof r.name === 'string' ? r.name : '',
@@ -411,6 +426,110 @@ export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
     lineups: best.map((b) => b[0]),
     rounds: best.map((b) => b[1]),
   }
+}
+
+/** How long a stored board snapshot is served before it is rebuilt. */
+export const SNAPSHOT_TTL_MS = 60_000
+
+/**
+ * The day's board from the `board_cache` snapshot (migration 0005) — rebuilt
+ * from the scores when it is missing, unreadable or older than
+ * SNAPSHOT_TTL_MS. This is what the public read uses: a fresh snapshot costs
+ * ONE row, where an exact read (topScores) walks every score of the day. D1
+ * bills rows read against a daily cap shared by the whole account, and with
+ * an exact read per request the cost grew with the SQUARE of the player
+ * count (see the migration for the numbers).
+ *
+ * The snapshot is the top list plus `bests` — every player's best score,
+ * descending — so the field size and the rank of ANY score (boardView) come
+ * from it too. It can therefore trail reality by up to the TTL: a rank or
+ * total may be a minute old. A submit that should appear on the list drops
+ * the snapshot (dropSnapshotIfListed), so that one is immediate.
+ *
+ * Two requests racing on an expired snapshot may both rebuild it — harmless.
+ * A failed write is logged and ignored: the board is still served.
+ */
+export async function boardSnapshot(db, board, date, now, limit = TOP_LIMIT) {
+  const row = await db
+    .prepare(
+      `SELECT updated_at, payload FROM board_cache WHERE board = ?1 AND date = ?2`,
+    )
+    .bind(board, date)
+    .first()
+  const age = row ? now - Number(row.updated_at) : Infinity
+  if (age >= 0 && age < SNAPSHOT_TTL_MS) {
+    try {
+      const snap = JSON.parse(row.payload)
+      if (Array.isArray(snap?.bests) && Array.isArray(snap?.scores)) return snap
+    } catch {
+      // unreadable → rebuild below
+    }
+  }
+  const [listRes, bestsRes] = await db.batch([
+    db.prepare(TOP_SCORES_SQL).bind(board, date, limit),
+    db
+      .prepare(
+        `SELECT MAX(score) AS score FROM scores
+         WHERE board = ?1 AND date = ?2
+         GROUP BY client_id`,
+      )
+      .bind(board, date),
+  ])
+  const snap = {
+    ...listPayload(listRes),
+    bests: bestsRes.results.map((r) => Number(r.score)).sort((a, b) => b - a),
+  }
+  // The lowest listed score once the list is full; -1 while there is room.
+  const floor = snap.scores.length >= limit ? snap.scores.at(-1) : -1
+  try {
+    await db
+      .prepare(
+        `INSERT INTO board_cache (board, date, updated_at, floor, payload)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(board, date) DO UPDATE SET
+           updated_at = excluded.updated_at,
+           floor = excluded.floor,
+           payload = excluded.payload`,
+      )
+      .bind(board, date, now, floor, JSON.stringify(snap))
+      .run()
+  } catch (e) {
+    console.warn('leaderboard snapshot write failed', {
+      board,
+      error: String(e),
+    })
+  }
+  return snap
+}
+
+/**
+ * What the read returns, from a snapshot: the list, the field size, and —
+ * with `yourScore` — where that score stands (players whose best beats it,
+ * + 1; the same counting as the exact read). Pure.
+ */
+export function boardView(snap, yourScore) {
+  const { bests, ...list } = snap
+  return {
+    ...(yourScore === undefined
+      ? {}
+      : { rank: bests.filter((b) => b > yourScore).length + 1 }),
+    total: bests.length,
+    ...list,
+  }
+}
+
+/**
+ * After a submit: drop the day's snapshot if `score` beats the lowest listed
+ * score (or the list still has room), so the next read shows the new entry
+ * straight away. Everything else waits out the TTL. One keyed row.
+ */
+export async function dropSnapshotIfListed(db, board, date, score) {
+  await db
+    .prepare(
+      `DELETE FROM board_cache WHERE board = ?1 AND date = ?2 AND floor < ?3`,
+    )
+    .bind(board, date, score)
+    .run()
 }
 
 /** How long a day's scores are kept. Streaks live in their own table and are
@@ -422,8 +541,11 @@ export function cutoffDateKey(now, days = RETENTION_DAYS) {
   return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10)
 }
 
-/** Delete daily scores older than `cutoff` (YYYY-MM-DD). Returns rows removed. */
+/** Delete daily scores (and board snapshots) older than `cutoff`
+ *  (YYYY-MM-DD). Returns score rows removed. */
 export async function pruneOldScores(db, cutoff) {
+  // Their board snapshots go with them (one row per day).
+  await db.prepare(`DELETE FROM board_cache WHERE date < ?1`).bind(cutoff).run()
   const res = await db
     .prepare(`DELETE FROM scores WHERE date < ?1`)
     .bind(cutoff)

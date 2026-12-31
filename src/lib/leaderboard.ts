@@ -348,7 +348,8 @@ export async function fetchLeaderboard(
 /**
  * Recompute the player's standing for DISPLAY from a fresh read of the board.
  * The submit-time standing is cached write-once, so "Nth of Y" would otherwise
- * freeze at the moment the player finished. `total` is always fresh. `rank`
+ * freeze at the moment the player finished. `total` is the larger of the
+ * fresh and cached ones (and never below the rank). `rank`
  * is the server's own answer when the read carried one (`fresh.rank` — sent
  * when fetchLeaderboard was given the score). Without it (an older worker):
  * exact when the player's score is within the returned top-N window (every
@@ -361,7 +362,6 @@ export function refreshStanding(
   fresh: LeaderboardData,
   yourScore: number,
 ): Standing {
-  const total = Math.max(fresh.total, 1)
   const returned = fresh.scores.length
   const greater = fresh.scores.filter((s) => s > yourScore).length
   const capped = returned < fresh.total
@@ -369,6 +369,10 @@ export function refreshStanding(
   const inWindow = !capped || yourScore >= smallestReturned
   const rank =
     fresh.rank ?? (inWindow ? greater + 1 : Math.max(cached.rank, returned + 1))
+  // The read comes from a snapshot up to a minute old, so its total can trail
+  // the one the submit returned or miss the viewer: a day's field only grows,
+  // and the viewer is one of it, so it is never below either.
+  const total = Math.max(fresh.total, cached.total, rank, 1)
   const out: Standing = { rank, total }
   if (cached.streak) out.streak = cached.streak
   return out

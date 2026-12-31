@@ -14,7 +14,8 @@ const CLIENT = '3f1a9c2e-7b4d-4e1a-9c2e-7b4d4e1a9c2e'
 
 // Fake D1: batch() returns [upsertResult, standingResult].
 const fakeDB = (rankRow = { better: 2, total: 10 }) => {
-  const stmt = { bind: () => stmt }
+  // `run` serves the post-submit snapshot drop (dropSnapshotIfListed).
+  const stmt = { bind: () => stmt, run: async () => ({ meta: { changes: 0 } }) }
   return {
     prepare: vi.fn(() => stmt),
     batch: vi.fn(async () => [{ results: [] }, { results: [rankRow] }]),
@@ -22,18 +23,29 @@ const fakeDB = (rankRow = { better: 2, total: 10 }) => {
 }
 
 // Fake D1 for the GET view path: batch() returns [scoresResult, countResult].
-// With a score to rank, the count statement also carries `better`.
+// The read is served from a board snapshot (boardSnapshot): `first` is the
+// cache lookup (a miss here, so it is rebuilt), `batch` returns
+// [listResult, bestsResult], `run` is the snapshot write. `better` of the
+// `total` players have a perfect 500; the rest have 0.
 const fakeViewDB = (
   scores = [480, 455, 420],
   total = scores.length,
   better = 0,
 ) => {
-  const stmt = { bind: () => stmt }
+  const stmt = {
+    bind: () => stmt,
+    first: async () => null,
+    run: async () => ({ meta: { changes: 1 } }),
+  }
   return {
     prepare: vi.fn(() => stmt),
     batch: vi.fn(async () => [
       { results: scores.map((s) => ({ score: s })) },
-      { results: [{ total, better }] },
+      {
+        results: Array.from({ length: total }, (_, i) => ({
+          score: i < better ? 500 : 0,
+        })),
+      },
     ]),
   }
 }
@@ -174,6 +186,34 @@ describe('leaderboard worker handler', () => {
     const body = await res.json()
     expect(body.scores).toEqual([480])
     expect('rank' in body).toBe(false)
+  })
+
+  it('GET serves a fresh stored snapshot without reading the scores', async () => {
+    const snap = {
+      scores: [480],
+      names: ['Spicy Al'],
+      streaks: [3],
+      lineups: ['aaaa'],
+      rounds: [null],
+      bests: [480, 300, 100],
+    }
+    const db = fakeViewDB()
+    const stmt = db.prepare()
+    stmt.first = async () => ({
+      updated_at: Date.now(),
+      payload: JSON.stringify(snap),
+    })
+    const res = await handler.fetch(
+      get(`board=usa&date=${TODAY}&score=200`),
+      makeEnv({ DB: db }),
+    )
+    expect(await res.json()).toMatchObject({
+      total: 3,
+      rank: 3,
+      scores: [480],
+      names: ['Spicy Al'],
+    })
+    expect(db.batch).not.toHaveBeenCalled()
   })
 
   it('GET rejects an unknown board / malformed date with 400', async () => {
