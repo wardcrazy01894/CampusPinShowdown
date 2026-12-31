@@ -1,5 +1,5 @@
 /**
- * Bug reporting + "add my town" requests.
+ * Bug reporting, "add my town" requests and school fact corrections.
  *
  * Two paths (the form in components/BugReport.tsx drives both):
  *  1. `VITE_BUG_ENDPOINT` set → `submitBugReport` POSTs to the bug Worker
@@ -26,6 +26,15 @@ export function addTownRequestMessage(name: string): string {
   return town
     ? `Please add "${town}" to the game.`
     : `I'd like to request a school be added to the game: `
+}
+
+/**
+ * Prefill text for a "this school's facts are wrong" report (the school card
+ * and the "is my school in the game?" matches). Names the school and ends
+ * open, so the player only types what is wrong.
+ */
+export function factCheckMessage(school: string): string {
+  return `Something looks wrong about "${school.replace(/"/g, '').trim()}": `
 }
 
 /** Prefilled GitHub new-issue URL (fallback path / no backend). */

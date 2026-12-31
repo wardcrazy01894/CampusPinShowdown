@@ -64,4 +64,10 @@ describe('buildShareString', () => {
     expect(lines).toHaveLength(4)
     expect(lines[3]).toBe(url)
   })
+
+  it('shows a 🍤 for a round that scored 0 (issue #84)', () => {
+    const zero = [...results.slice(0, 4), result(0, 'E')]
+    const bar = buildShareString('2026-10-30', zero, 275).split('\n')[2]
+    expect(bar).toBe('🏆🟩🟨🟧🍤')
+  })
 })

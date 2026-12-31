@@ -55,7 +55,7 @@ streak alive.
    you took.
 3. **Submit** → the town is revealed (_Ann Arbor, Michigan_) with your distance
    (miles) and score. 100 points within ~15 miles, then an exponential
-   falloff: right metro = 🟩, right state = 🟨/🟧, wrong region = ⬛. A
+   falloff: right metro = 🟩, right state = 🟨/🟧, wrong region = ⬛ (a flat 0 is a 🍤). A
    perfect 100 gets the day's special emoji (💯, 🏆, 〽️, 🎯, ⭐ or 🥇 — it
    rotates daily).
 4. Five rounds, then a results screen with your total /500, streak, lifetime

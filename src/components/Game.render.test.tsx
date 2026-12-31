@@ -616,4 +616,29 @@ describe('Game — school card', () => {
     expect(screen.queryByRole('complementary')).toBeNull()
     expect(f).not.toHaveBeenCalled()
   })
+
+  it('passes onReport to the reveal card so a wrong fact can be flagged (issue #83)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => file })),
+    )
+    revealedSave()
+    const onReport = vi.fn()
+    render(
+      <Game
+        storageId="usa"
+        dateKey="2026-10-29"
+        bounds={REGION.bounds}
+        towns={towns}
+        official
+        onReport={onReport}
+      />,
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Suggest a fix/ }),
+    )
+    expect(onReport).toHaveBeenCalledWith(
+      'Something looks wrong about "University of Michigan": ',
+    )
+  })
 })

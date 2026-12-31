@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   addTownRequestMessage,
+  factCheckMessage,
   bugReportUrl,
   buildReportPayload,
   submitBugReport,
@@ -46,6 +47,20 @@ describe('addTownRequestMessage', () => {
     const m = addTownRequestMessage('   ')
     expect(m.toLowerCase()).toContain('add')
     expect(m).not.toContain('""')
+  })
+})
+
+describe('factCheckMessage', () => {
+  it('names the school and leaves room for what is wrong', () => {
+    expect(factCheckMessage('Purdue University')).toBe(
+      'Something looks wrong about "Purdue University": ',
+    )
+  })
+
+  it('strips embedded double-quotes so the wrapping quotes never nest', () => {
+    expect(factCheckMessage(' The "U" ')).toBe(
+      'Something looks wrong about "The U": ',
+    )
   })
 })
 

@@ -34,7 +34,9 @@ the "Home of …" line, the **school card** (`SchoolCard`): a hand-written fun
 fact, then whichever of these the data has — public/private + founding year,
 undergrad/grad enrollment (with its term), team nickname · conference ·
 division (D-I FBS, D-III, NAIA…), mascot, U.S. News rank on its list — then
-up to five notable alumni and a Wikipedia credit link. The card is keyed by
+up to five notable alumni, a Wikipedia credit link and a "Something wrong?
+Suggest a fix" button (opens the bug form prefilled with the school — §Bug
+reports). The card is keyed by
 the round's prompt school and read from `public/schools.json`
 (`src/lib/schoolFacts.ts`; built by `scripts/build-schools.mjs`, see
 `docs/DATA.md` §School facts), fetched lazily on the first reveal and never
@@ -166,7 +168,8 @@ falloff with a 350 km length scale:
 | -------- | ----- | ------ | ------ | ------ | ------ | ------ | ------- | ------- |
 | score    | 93    | 81     | 61     | 46     | 26     | 11     | 6       | 1       |
 
-Right metro = 🟩 (≥80), right state = 🟨/🟧, wrong region = ⬛ (<20). A
+Right metro = 🟩 (≥80), right state = 🟨/🟧, wrong region = ⬛ (<20), and a
+round that scored 0 is a 🍤. A
 **perfect 100** shows the day's special emoji instead of 🟩 — `PERFECT_EMOJIS`
 rotates by puzzle number (#1 💯, #2 🏆, #3 〽️, #4 🎯, #5 ⭐, #6 🥇, repeat) so
 every share card that day agrees. Distances are shown in **miles**. Haversine on a 6,371 km sphere.
@@ -455,6 +458,11 @@ the site. With `VITE_BUG_ENDPOINT` set the form POSTs
 fine-grained PAT kept server-side and returns its URL; without the endpoint
 the form opens a prefilled GitHub issue page instead. The "is my school in the
 game?" miss opens the same form prefilled with "Please add "X" to the game."
+**Fact corrections:** the school card's "Suggest a fix" (after a guess and on
+the results rows) and the "wrong?" button beside each match in the school
+search open it prefilled with `Something looks wrong about "<school>": `
+(`report.ts:factCheckMessage`), caret at the end. The search still shows
+school names only, so this adds no spoiler.
 Hardening (ported from KnowYourCity): fails closed without a rate limit or
 Turnstile; per-IP rate limit (5/min); server-side origin allowlist; body and
 field caps; `defang()` neutralises @mentions, code fences, Markdown links and

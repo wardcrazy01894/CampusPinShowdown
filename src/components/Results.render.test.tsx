@@ -70,7 +70,8 @@ describe('Results', () => {
     const pre = document.querySelector('pre')!
     expect(pre.textContent).toContain('📍 CampusPin Showdown #2')
     expect(pre.textContent).toContain('2026-10-30 · 253/500')
-    expect(pre.textContent).toContain('🏆🟩🟧🟧⬛') // #2: the 100 is a 🏆
+    // #2: the 100 is a 🏆; the last round scored 0, which is a 🍤.
+    expect(pre.textContent).toContain('🏆🟩🟧🟧🍤')
     expect(pre.textContent).toContain(window.location.origin)
     expect(screen.getByRole('button', { name: 'Copy result' })).toBeTruthy()
   })
@@ -214,5 +215,30 @@ describe('Results — school cards', () => {
     expect(toggles[0].closest('li')!.querySelector('button button')).toBeNull()
     fireEvent.click(toggles[0])
     expect(screen.queryByText(/fine school/)).toBeNull()
+  })
+
+  it('passes onReport to the opened card so a wrong fact can be flagged (issue #83)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => file })),
+    )
+    const onReport = vi.fn()
+    render(
+      <Results
+        dateKey="2026-10-30"
+        bounds={REGION.bounds}
+        results={results}
+        totalScore={253}
+        lineup="abc123"
+        streak={{ current: 2, best: 9 }}
+        official={false}
+        onReport={onReport}
+      />,
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: /About U/ })[0])
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Suggest a fix/ }),
+    )
+    expect(onReport).toHaveBeenCalledWith('Something looks wrong about "U": ')
   })
 })

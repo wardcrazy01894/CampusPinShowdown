@@ -12,7 +12,7 @@ import { ROUNDS_PER_DAY, puzzleNumber } from './daily'
  *
  *   📍 CampusPin Showdown #12
  *   2026-11-09 · 412/500
- *   💯🟩🟨🟧⬛        (a perfect 100 gets the day's special emoji)
+ *   💯🟩🟨🟧⬛        (a perfect 100 gets the day's special emoji; a 0 is 🍤)
  *   💡 2 hints           (only when a region hint was taken)
  *   https://…/            (only when `url` is given)
  */

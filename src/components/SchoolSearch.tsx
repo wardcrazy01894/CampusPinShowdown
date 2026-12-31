@@ -1,7 +1,9 @@
 /**
  * SchoolSearch — "is my school in the game?" Type a school, see whether it is
  * in the dataset. A miss offers to request it — via the in-app report form
- * when `onRequest` is given, else a prefilled GitHub issue.
+ * when `onRequest` is given, else a prefilled GitHub issue. With `onRequest`
+ * each match also has a "wrong?" button that opens the same form prefilled
+ * with a correction for that school.
  *
  * It shows SCHOOL NAMES only — never a town or a state, which are the answer
  * to a round (lib/search.ts) — so App offers it on every screen, not just
@@ -11,7 +13,11 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { Town } from '../types'
 import { searchSchools, schoolCount } from '../lib/search'
-import { addTownRequestMessage, bugReportUrl } from '../lib/report'
+import {
+  addTownRequestMessage,
+  bugReportUrl,
+  factCheckMessage,
+} from '../lib/report'
 
 /** Matches listed before "…and N more". */
 const SHOWN = 12
@@ -23,8 +29,9 @@ export function SchoolSearch({
 }: {
   towns: Town[]
   onClose: () => void
-  /** Open the in-app report form prefilled with an "add this school" request.
-   *  Without it the request is a prefilled GitHub issue link. */
+  /** Open the in-app report form prefilled — an "add this school" request
+   *  on a miss, a correction on a match. Without it the request is a
+   *  prefilled GitHub issue link and matches have no correction button. */
   onRequest?: (message: string) => void
 }) {
   const [query, setQuery] = useState('')
@@ -81,7 +88,17 @@ export function SchoolSearch({
             <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
               {matches.slice(0, SHOWN).map((school) => (
                 <li key={school} style={matchRow}>
-                  {school}
+                  <span>{school}</span>
+                  {onRequest && (
+                    <button
+                      type="button"
+                      aria-label={`Report a mistake about ${school}`}
+                      onClick={() => onRequest(factCheckMessage(school))}
+                      style={wrongButton}
+                    >
+                      wrong?
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -152,4 +169,21 @@ const matchRow: CSSProperties = {
   border: '1px solid #1d2b3a',
   borderRadius: 8,
   marginBottom: 6,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 10,
+}
+
+const wrongButton: CSSProperties = {
+  flex: 'none',
+  background: 'transparent',
+  border: 'none',
+  color: '#7fb2ff',
+  cursor: 'pointer',
+  // Finger-sized without making the row taller.
+  padding: '8px 6px',
+  margin: '-8px -6px',
+  font: 'inherit',
+  fontSize: 13,
 }

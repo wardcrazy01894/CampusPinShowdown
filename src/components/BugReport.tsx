@@ -61,6 +61,14 @@ export function BugReport({
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null)
   const widgetRef = useRef<HTMLDivElement | null>(null)
   const widgetIdRef = useRef<string | undefined>(undefined)
+  const textRef = useRef<HTMLTextAreaElement | null>(null)
+
+  // A prefilled message ("Something looks wrong about "X": ") is finished by
+  // typing AFTER it: put the caret at the end (iOS Safari leaves it at 0).
+  useEffect(() => {
+    const el = textRef.current
+    if (el) el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
 
   // Escape closes the overlay (it has no backdrop to click).
   useEffect(() => {
@@ -208,9 +216,10 @@ export function BugReport({
         <>
           <p style={{ marginTop: 0, opacity: 0.75 }}>
             Tell us what happened — what you did and what went wrong. Or ask for
-            a town to be added.
+            a town to be added, or tell us a school fact that is wrong.
           </p>
           <textarea
+            ref={textRef}
             autoFocus
             value={message}
             onChange={(e) => setMessage(e.target.value)}

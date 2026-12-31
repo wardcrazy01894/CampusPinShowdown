@@ -860,6 +860,22 @@ body,
 .school-card__credit a {
   color: inherit;
 }
+.school-card__suggest {
+  margin: 4px 0 0;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.school-card__suggest button {
+  background: transparent;
+  border: none;
+  /* Finger-sized without growing the card: the padding is the tap target. */
+  padding: 6px 4px;
+  margin: -6px -4px;
+  font: inherit;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
+}
 /* The prompt card can now outgrow a short phone screen; let it scroll rather
    than push the action bar off the map. dvh: iOS Safari's vh includes the
    collapsed URL bar. */
