@@ -137,7 +137,12 @@
   },
   {
     "school": "Campbell University",
-    "funFact": "Its teams are the Fighting Camels, one of the only camel mascots in college sports. The school began in 1887 as Buies Creek Academy, founded by a 26-year-old preacher, James Archibald Campbell."
+    "funFact": "Its teams are the Fighting Camels, one of the only camel mascots in college sports. The school began in 1887 as Buies Creek Academy, founded by a local preacher, James Archibald Campbell.",
+    "alumni": [
+      "Gaylord Perry (Hall of Fame baseball player)",
+      "Paul Green (playwright)",
+      "Eric Griffin (basketball player)"
+    ]
   },
   {
     "school": "Carleton College",
@@ -754,7 +759,11 @@
   },
   {
     "school": "Roanoke College",
-    "funFact": "Founded in 1842, it is the second-oldest Lutheran-related college in America and one of the few Southern colleges that stayed open through the Civil War. Its teams are the Maroons."
+    "funFact": "Founded in 1842, it is the second-oldest Lutheran-related college in America and one of the few Southern colleges that stayed open through the Civil War. Its teams are the Maroons.",
+    "alumni": [
+      "Kim Kyu-sik (politician and academic)",
+      "John Payne (actor)"
+    ]
   },
   {
     "school": "Rollins College",
@@ -1167,7 +1176,14 @@
   },
   {
     "school": "University of North Carolina at Pembroke",
-    "funFact": "Founded in 1887 as the Croatan Normal School to train American Indian teachers, starting with one teacher and 15 students. It remains North Carolina's historically American Indian university; its teams are the Braves."
+    "funFact": "Founded in 1887 as the Croatan Normal School to train American Indian teachers, starting with one teacher and 15 students. It remains North Carolina's historically American Indian university; its teams are the Braves.",
+    "alumni": [
+      "Kelvin Sampson (basketball player and coach)",
+      "Derek Brunson (sport wrestler and martial artist)",
+      "Jerry P. Lanier (Ambassador)",
+      "Stephen Ademolu (football player)"
+    ],
+    "conference": "Conference Carolinas"
   },
   {
     "school": "University of North Dakota",

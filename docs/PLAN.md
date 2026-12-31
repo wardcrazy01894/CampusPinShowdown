@@ -70,7 +70,7 @@ Michigan" and was therefore hidden until the day was finished.) Two spellings
 are read loosely so a school that is in the game is not reported missing: the
 word "at" is optional ("…North Carolina at Wilmington" finds "…North Carolina
 Wilmington", and the reverse), and "UNC" reads as "University of North
-Carolina". A miss offers "+ Request to add it".
+Carolina" (as do the campus initialisms: UNCW, UNCA, UNCG, UNCP, UNCC). A miss offers "+ Request to add it".
 
 **The brand is the way home.** There are no routes: "home" is today's game —
 the round in play, or the results once the day is done — and every other

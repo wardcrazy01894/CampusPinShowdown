@@ -778,7 +778,7 @@
     {
       "school": "Campbell University",
       "wikipedia": "Campbell University",
-      "funFact": "Its teams are the Fighting Camels, one of the only camel mascots in college sports. The school began in 1887 as Buies Creek Academy, founded by a 26-year-old preacher, James Archibald Campbell.",
+      "funFact": "Its teams are the Fighting Camels, one of the only camel mascots in college sports. The school began in 1887 as Buies Creek Academy, founded by a local preacher, James Archibald Campbell.",
       "type": "Private",
       "founded": 1887,
       "students": 5000,
@@ -787,10 +787,8 @@
       "division": "NCAA Division I FCS",
       "conference": "CAA",
       "alumni": [
-        "Clay Aiken (singer-songwriter, actor)",
-        "Eric Swalwell (lawyer and politician)",
-        "Paul Green (playwright)",
         "Gaylord Perry (Hall of Fame baseball player)",
+        "Paul Green (playwright)",
         "Eric Griffin (basketball player)"
       ]
     },
@@ -4277,11 +4275,7 @@
         "list": "National Liberal Arts Colleges",
         "rank": 130
       },
-      "alumni": [
-        "Kim Kyu-sik (politician and academic)",
-        "John McAfee (programmer and businessman)",
-        "John Payne (actor)"
-      ]
+      "alumni": ["Kim Kyu-sik (politician and academic)", "John Payne (actor)"]
     },
     {
       "school": "Rollins College",
@@ -6625,17 +6619,16 @@
       "mascot": "BraveHawk the Red-Tailed Hawk",
       "nickname": "Braves",
       "division": "NCAA Division II",
-      "conference": "Carolinas",
+      "conference": "Conference Carolinas",
       "ranking": {
         "list": "Regional",
         "rank": 65
       },
       "alumni": [
-        "Stephen Ademolu (football player)",
-        "Derek Brunson (sport wrestler and martial artist)",
-        "Dmytro Yakushyn (hockey player)",
         "Kelvin Sampson (basketball player and coach)",
-        "Jerry P. Lanier (Ambassador)"
+        "Derek Brunson (sport wrestler and martial artist)",
+        "Jerry P. Lanier (Ambassador)",
+        "Stephen Ademolu (football player)"
       ]
     },
     {

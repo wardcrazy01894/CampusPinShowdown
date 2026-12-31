@@ -25,14 +25,25 @@ const normalize = (s: string) =>
  * "University of North Carolina at Wilmington" while the game had it without
  * the "at"):
  *   - the whole word "at" is dropped from both sides, so it is optional;
- *   - the whole word "unc" reads as "university of north carolina".
+ *   - the whole word "unc" reads as "university of north carolina", and the
+ *     campus initialisms (UNCW, UNCA, UNCG, UNCP, UNCC) as their full names.
  * Whole words only: "seattle" keeps its "at".
  */
+const UNC = 'university of north carolina'
+/** Whole-word shorthands → the words they stand for. */
+const SHORTHAND: Record<string, string> = {
+  unc: UNC,
+  unca: `${UNC} asheville`,
+  uncc: `${UNC} charlotte`,
+  uncg: `${UNC} greensboro`,
+  uncp: `${UNC} pembroke`,
+  uncw: `${UNC} wilmington`,
+}
 const matchKey = (s: string) =>
   normalize(s)
     .split(' ')
     .filter((w) => w !== 'at')
-    .map((w) => (w === 'unc' ? 'university of north carolina' : w))
+    .map((w) => SHORTHAND[w] ?? w)
     .join(' ')
 
 /** Every distinct school in the dataset (first spelling wins). */

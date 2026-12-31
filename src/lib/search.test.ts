@@ -122,6 +122,15 @@ describe('searchSchools — spelling a player might type (issue #69)', () => {
     ])
   })
 
+  it('the campus initialisms work too: UNCW, UNCP', () => {
+    expect(searchSchools(nc, 'UNCW')).toEqual([
+      'University of North Carolina Wilmington',
+    ])
+    expect(searchSchools(nc, 'uncp')).toEqual([
+      'University of North Carolina at Pembroke',
+    ])
+  })
+
   it('only whole words are touched: "at" inside a word still matches', () => {
     expect(searchSchools(nc, 'seat')).toEqual(['Seattle University'])
     expect(searchSchools(nc, 'at')).toEqual([]) // nothing left to search for
