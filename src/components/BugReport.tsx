@@ -131,8 +131,16 @@ export function BugReport({
     }
   }, [])
 
+  // An open-ended prefill ("Something looks wrong about "X": ") says nothing
+  // until the player adds to it — sending it as is would file an empty public
+  // issue. A complete prefill ("Please add "X" to the game.") sends as it is.
+  const unfinished =
+    initialMessage.trim().endsWith(':') &&
+    message.trim() === initialMessage.trim()
+  const canSend = message.trim() !== '' && !unfinished
+
   async function send() {
-    if (!message.trim() || status === 'sending') return
+    if (!canSend || status === 'sending') return
     const turnstileToken = TURNSTILE_KEY
       ? getTurnstileToken(widgetIdRef.current)
       : undefined
@@ -262,8 +270,8 @@ export function BugReport({
           )}
           <button
             onClick={send}
-            disabled={!message.trim() || status === 'sending'}
-            style={{ ...btn, opacity: message.trim() ? 1 : 0.5 }}
+            disabled={!canSend || status === 'sending'}
+            style={{ ...btn, opacity: canSend ? 1 : 0.5 }}
           >
             {status === 'sending' ? 'Sending…' : 'Send report'}
           </button>

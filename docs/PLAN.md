@@ -169,7 +169,8 @@ falloff with a 350 km length scale:
 | score    | 93    | 81     | 61     | 46     | 26     | 11     | 6       | 1       |
 
 Right metro = 🟩 (≥80), right state = 🟨/🟧, wrong region = ⬛ (<20), and a
-round that scored 0 is a 🍤. A
+round that scored 0 is a 🍤 (the score after any hint penalty, so a hinted
+round gets there from much closer). A
 **perfect 100** shows the day's special emoji instead of 🟩 — `PERFECT_EMOJIS`
 rotates by puzzle number (#1 💯, #2 🏆, #3 〽️, #4 🎯, #5 ⭐, #6 🥇, repeat) so
 every share card that day agrees. Distances are shown in **miles**. Haversine on a 6,371 km sphere.
@@ -461,7 +462,8 @@ game?" miss opens the same form prefilled with "Please add "X" to the game."
 **Fact corrections:** the school card's "Suggest a fix" (after a guess and on
 the results rows) and the "wrong?" button beside each match in the school
 search open it prefilled with `Something looks wrong about "<school>": `
-(`report.ts:factCheckMessage`), caret at the end. The search still shows
+(`report.ts:factCheckMessage`), caret at the end; Send stays disabled until
+something is typed after an open-ended prefill like this one. The search still shows
 school names only, so this adds no spoiler.
 Hardening (ported from KnowYourCity): fails closed without a rate limit or
 Turnstile; per-IP rate limit (5/min); server-side origin allowlist; body and

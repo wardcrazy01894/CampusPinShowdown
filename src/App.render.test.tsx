@@ -330,3 +330,68 @@ describe('App — the bug report stays reachable while the phone header is slim'
     ).toBeTruthy()
   })
 })
+
+describe('App — a wrong school fact can be flagged from the school card (issue #83)', () => {
+  it('opens the report form prefilled with the school from a results row’s card', async () => {
+    const { dailyLineup, getDateKey } = await import('./lib/daily')
+    const { saveState, STORAGE_VERSION } = await import('./lib/storage')
+    const { resetSchoolFactsCache } = await import('./lib/schoolFacts')
+    resetSchoolFactsCache()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => ({
+        ok: true,
+        status: 200,
+        json: async () =>
+          String(url).includes('schools.json')
+            ? {
+                version: 1,
+                generated: '2026-12-31',
+                attribution: 'Wikipedia',
+                rankingEdition: 2026,
+                schools: FILE.towns.map((t) => ({
+                  school: t.schools[0],
+                  wikipedia: t.schools[0],
+                  funFact: `A fact about ${t.name}.`,
+                })),
+              }
+            : FILE,
+      })),
+    )
+    const today = getDateKey(new Date())
+    const towns = dailyLineup(FILE.towns, 'usa', today)
+    saveState('usa', {
+      version: STORAGE_VERSION,
+      history: [],
+      streak: { current: 1, best: 1, lastPlayedDateKey: today },
+      current: {
+        dateKey: today,
+        towns,
+        roundIndex: 4,
+        results: towns.map((t) => ({
+          town: t,
+          guess: { lat: t.lat + 3, lng: t.lng },
+          distanceMeters: 330_000,
+          score: 42,
+        })),
+        phase: 'finished',
+      },
+    })
+    render(<App />)
+    await screen.findByText(/Done for today!/)
+    const school = promptSchool(towns[0])
+    fireEvent.click(
+      screen.getAllByRole('button', { name: new RegExp(`About ${school}`) })[0],
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Suggest a fix' }),
+    )
+    expect(
+      screen.getByRole('heading', { level: 2, name: '🐛 Report a bug' }),
+    ).toBeTruthy()
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      `Something looks wrong about "${school}": `,
+    )
+    resetSchoolFactsCache()
+  })
+})

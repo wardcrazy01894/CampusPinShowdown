@@ -176,3 +176,49 @@ describe('BugReport — Turnstile enabled', () => {
     delete (window as unknown as { turnstile?: unknown }).turnstile
   })
 })
+
+describe('BugReport — prefilled message', () => {
+  it('puts the caret after a prefilled message, so typing continues it', () => {
+    const prefill = 'Something looks wrong about "Purdue University": '
+    render(
+      <BugReport onClose={() => {}} context={{}} initialMessage={prefill} />,
+    )
+    const box = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(box.selectionStart).toBe(prefill.length)
+    expect(box.selectionEnd).toBe(prefill.length)
+  })
+
+  it('will not send an open-ended prefill until something is added to it', () => {
+    const prefill = 'Something looks wrong about "Purdue University": '
+    render(
+      <BugReport onClose={() => {}} context={{}} initialMessage={prefill} />,
+    )
+    const send = screen.getByRole('button', {
+      name: /send report/i,
+    }) as HTMLButtonElement
+    expect(send.disabled).toBe(true)
+    fireEvent.click(send)
+    expect(submitBugReport).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: prefill + 'founded 1869, not 1896' },
+    })
+    expect(send.disabled).toBe(false)
+  })
+
+  it('sends a complete prefill (an add-a-school request) as it stands', () => {
+    render(
+      <BugReport
+        onClose={() => {}}
+        context={{}}
+        initialMessage={'Please add "Alcorn State" to the game.'}
+      />,
+    )
+    expect(
+      (
+        screen.getByRole('button', {
+          name: /send report/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false)
+  })
+})
