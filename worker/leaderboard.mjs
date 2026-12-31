@@ -51,6 +51,7 @@ import {
   validateView,
   boardSnapshot,
   boardView,
+  dayCounts,
   dropSnapshotIfListed,
   cutoffDateKey,
   pruneOldScores,
@@ -293,7 +294,9 @@ export default {
           vv.value.date,
           Date.now(),
         )
-        const board = boardView(snap, vv.value.score)
+        // The field size and the rank come from the day's live counts.
+        const counts = await dayCounts(env.DB, vv.value.board, vv.value.date)
+        const board = boardView(snap, counts, vv.value.score)
         return json({ ok: true, ...board }, 200, headers)
       } catch (e) {
         console.error('leaderboard read failed', {

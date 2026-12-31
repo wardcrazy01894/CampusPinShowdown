@@ -13,58 +13,62 @@ const TODAY = utcDateKey(new Date())
 const CLIENT = '3f1a9c2e-7b4d-4e1a-9c2e-7b4d4e1a9c2e'
 
 // Fake D1: batch() returns [upsertResult, standingResult].
-const fakeDB = (rankRow = { better: 2, total: 10 }) => {
-  // `run` serves the post-submit snapshot drop (dropSnapshotIfListed).
-  const stmt = { bind: () => stmt, run: async () => ({ meta: { changes: 0 } }) }
-  return {
-    prepare: vi.fn(() => stmt),
-    batch: vi.fn(async () => [{ results: [] }, { results: [rankRow] }]),
-  }
-}
+/** `day_hist.counts` for a day where `better` of `total` players have a
+ *  perfect 500 and the rest have 0. */
+const countsJson = ({ better = 0, total = 0 }) =>
+  JSON.stringify({
+    ...(better > 0 ? { s500: better } : {}),
+    ...(total - better > 0 ? { s0: total - better } : {}),
+  })
 
-// Fake D1 for the GET view path: batch() returns [scoresResult, countResult].
-// The read is served from a board snapshot (boardSnapshot): `first` is the
-// cache lookup (a miss here, so it is rebuilt), `batch` returns
-// [listResult, bestsResult], `run` is the snapshot write. `better` of the
-// `total` players have a perfect 500; the rest have 0.
-const fakeViewDB = (
+/**
+ * One SQL-aware fake D1 for every route in this file. What each statement
+ * gets back is decided by the table it names:
+ *   submit   batch([upsert, standing]) → the day's counts + the player's best
+ *            (`rankRow`: `better` of `total` players beat this one; `best`
+ *            defaults to 250, between the two groups countsJson makes)
+ *   read     board_cache lookup → `cache` (null = a miss, so the list is
+ *            rebuilt from `scores`); day_hist → the counts
+ *   streak   anything else answered by first() → `prevStreak`
+ */
+const fakeD1 = ({
+  rankRow = { better: 2, total: 10 },
   scores = [480, 455, 420],
-  total = scores.length,
-  better = 0,
-) => {
-  const stmt = {
-    bind: () => stmt,
-    first: async () => null,
-    run: async () => ({ meta: { changes: 1 } }),
+  view = { better: 0, total: scores.length },
+  cache = null,
+  prevStreak = null,
+} = {}) => {
+  const make = (sql = '') => {
+    const stmt = {
+      bind: () => stmt,
+      first: async () => {
+        if (/FROM board_cache/.test(sql)) return cache
+        if (/FROM day_hist/.test(sql)) return { counts: countsJson(view) }
+        return prevStreak
+      },
+      all: async () => ({ results: scores.map((score) => ({ score })) }),
+      run: async () => ({ meta: { changes: 1 } }),
+    }
+    return stmt
   }
   return {
-    prepare: vi.fn(() => stmt),
+    prepare: vi.fn(make),
     batch: vi.fn(async () => [
-      { results: scores.map((s) => ({ score: s })) },
+      { results: [] },
       {
-        results: Array.from({ length: total }, (_, i) => ({
-          score: i < better ? 500 : 0,
-        })),
+        results: [{ counts: countsJson(rankRow), best: rankRow.best ?? 250 }],
       },
     ]),
   }
 }
 
-// Fake D1 that also serves the streak read/write (first/run).
+const fakeDB = (rankRow) => fakeD1({ rankRow })
+const fakeViewDB = (scores, total = scores?.length ?? 3, better = 0) =>
+  fakeD1({ scores, view: { better, total } })
 const fakeDBWithStreak = (
   rankRow = { better: 2, total: 7 },
   prevStreak = null,
-) => {
-  const stmt = {
-    bind: () => stmt,
-    first: async () => prevStreak,
-    run: async () => ({ meta: { changes: 1 } }),
-  }
-  return {
-    prepare: vi.fn(() => stmt),
-    batch: vi.fn(async () => [{ results: [] }, { results: [rankRow] }]),
-  }
-}
+) => fakeD1({ rankRow, prevStreak })
 
 // KV stub for the per-IP rate limiter fallback (env.RL).
 const kv = (count = 0) => ({
@@ -188,7 +192,9 @@ describe('leaderboard worker handler', () => {
     expect('rank' in body).toBe(false)
   })
 
-  it('GET serves a fresh stored snapshot without reading the scores', async () => {
+  it('GET serves a fresh stored snapshot without reading the scores; the counts are live', async () => {
+    // A snapshot stored before the running counts also carried `bests`: it
+    // is still served, and that key never reaches the response.
     const snap = {
       scores: [480],
       names: ['Spicy Al'],
@@ -197,26 +203,29 @@ describe('leaderboard worker handler', () => {
       rounds: [null],
       bests: [480, 300, 100],
     }
-    const db = fakeViewDB()
-    const stmt = db.prepare()
-    // Stamped a second ago, and BEFORE the request: read lazily inside
-    // `first` it could land a millisecond after the handler's own clock
-    // read, which looks like a snapshot from the future and is rebuilt.
-    const storedAt = Date.now() - 1000
-    stmt.first = async () => ({
-      updated_at: storedAt,
-      payload: JSON.stringify(snap),
+    // Stamped a second ago, and BEFORE the request: read lazily it could
+    // land a millisecond after the handler's own clock read, which looks
+    // like a snapshot from the future and is rebuilt.
+    const db = fakeD1({
+      cache: { updated_at: Date.now() - 1000, payload: JSON.stringify(snap) },
+      view: { better: 2, total: 5 },
     })
+    const all = vi.fn()
+    const prepare = db.prepare
+    db.prepare = vi.fn((sql) => ({ ...prepare(sql), all }))
     const res = await handler.fetch(
       get(`board=usa&date=${TODAY}&score=200`),
       makeEnv({ DB: db }),
     )
-    expect(await res.json()).toMatchObject({
-      total: 3,
+    const body = await res.json()
+    expect(body).toMatchObject({
+      total: 5,
       rank: 3,
       scores: [480],
       names: ['Spicy Al'],
     })
+    expect('bests' in body).toBe(false)
+    expect(all).not.toHaveBeenCalled() // the list was not rebuilt
     expect(db.batch).not.toHaveBeenCalled()
   })
 
@@ -327,14 +336,20 @@ describe('leaderboard worker handler', () => {
     const env = makeEnv({ DB: fakeDB({ better: 2, total: 47 }) })
     const res = await handler.fetch(post(goodBody()), env)
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true, rank: 3, total: 47 })
+    expect(await res.json()).toEqual({
+      ok: true,
+      rank: 3,
+      total: 47,
+      best: 250,
+      streak: { current: 1, best: 1 },
+    })
     expect(env.DB.batch).toHaveBeenCalledOnce()
   })
 
   it('passes the player’s best for the day through when the query reports it', async () => {
     const env = makeEnv({ DB: fakeDB({ better: 0, total: 9, best: 450 }) })
     const res = await handler.fetch(post(goodBody({ score: 200 })), env)
-    expect(await res.json()).toEqual({ ok: true, rank: 1, total: 9, best: 450 })
+    expect(await res.json()).toMatchObject({ rank: 1, total: 9, best: 450 })
   })
 
   it('kicks the lazy prune after a successful submit via ctx.waitUntil (never on the response path)', async () => {
@@ -380,6 +395,7 @@ describe('leaderboard worker handler', () => {
       ok: true,
       rank: 1,
       total: 1,
+      best: 250,
       streak: { current: 1, best: 1 },
     })
   })
@@ -405,10 +421,6 @@ describe('leaderboard worker handler', () => {
         run: async () => ({}),
       }),
     }))
-    db.batch = vi.fn(async () => [
-      { results: [] },
-      { results: [{ better: 2, total: 7 }] },
-    ])
     const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const res = await handler.fetch(post(goodBody()), makeEnv({ DB: db }))
     expect(res.status).toBe(200)
@@ -435,7 +447,7 @@ describe('leaderboard worker handler', () => {
 
   it('logs the failure when the GET board read throws', async () => {
     const broken = fakeViewDB()
-    broken.batch = vi.fn(async () => {
+    broken.prepare = vi.fn(() => {
       throw new Error('READ_D1_ERROR')
     })
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -451,7 +463,7 @@ describe('leaderboard worker handler', () => {
 
 describe('leaderboard worker scheduled (retention prune)', () => {
   const pruneDB = () => {
-    const calls = { sql: '', bound: null }
+    const calls = { all: [], bound: null }
     const stmt = {
       bind: (...args) => {
         calls.bound = args
@@ -462,17 +474,32 @@ describe('leaderboard worker scheduled (retention prune)', () => {
     return {
       calls,
       prepare: vi.fn((sql) => {
-        calls.sql = sql
+        calls.all.push(sql)
         return stmt
       }),
     }
   }
   const ctx = () => ({ waitUntil: (p) => p })
 
-  it('prunes scores older than the retention cutoff', async () => {
+  it('prunes scores older than the retention cutoff, then their running counts', async () => {
     const db = pruneDB()
-    await handler.scheduled({}, { DB: db }, ctx())
-    expect(db.calls.sql).toMatch(/DELETE FROM scores WHERE date <\s*\?1/)
+    // Wait for the whole prune (waitUntil's promise), not just its first step.
+    const pending = []
+    await handler.scheduled(
+      {},
+      { DB: db },
+      { waitUntil: (p) => pending.push(p) },
+    )
+    await Promise.all(pending)
+    const tables = db.calls.all.map(
+      (sql) =>
+        /DELETE FROM (\w+) WHERE (?:board = \?2 AND )?date <\s*\?1/.exec(
+          sql,
+        )?.[1],
+    )
+    // The counts go AFTER the scores: deleting a score fires the trigger
+    // that keeps them, which would re-create a day's row.
+    expect(tables).toEqual(['board_cache', 'scores', 'day_best', 'day_hist'])
     expect(db.calls.bound[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
