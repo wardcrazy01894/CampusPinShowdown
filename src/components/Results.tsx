@@ -151,7 +151,7 @@ export function Results({
       setStanding(s)
       // The cached standing is write-once, so refresh rank/total against a
       // fresh read so "Nth of Y" stays current as more players finish.
-      const fresh = await fetchLeaderboard(dateKey)
+      const fresh = await fetchLeaderboard(dateKey, bestScore)
       if (live && fresh) setStanding(refreshStanding(s, fresh, bestScore))
     }
     // Best-effort: any failure leaves the cached standing in place.

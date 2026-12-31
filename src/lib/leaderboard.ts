@@ -258,16 +258,22 @@ export interface LeaderboardData {
   /** Parallel to `scores`: the player's current streak as of this day, 0
    *  when they have none to show. Absent from a worker that predates it. */
   streaks?: number[]
+  /** Where the score passed to fetchLeaderboard stands in the WHOLE field
+   *  right now (1-based, ties share a rank). Absent when no score was sent,
+   *  or from a worker that predates it. */
+  rank?: number
 }
 
 /**
  * Fetch the day's board (top scores + total, with the display names of
- * signed-in players and everyone's streak). Read-only — the server never returns ids, usernames or
+ * signed-in players and everyone's streak) and, when `yourScore` is given,
+ * that score's current rank in the whole field. Read-only — the server never returns ids, usernames or
  * tokens. Resolves `null` when the
  * leaderboard is off/unavailable so the caller shows a friendly empty state.
  */
 export async function fetchLeaderboard(
   dateKey: string,
+  yourScore?: number,
 ): Promise<LeaderboardData | null> {
   const endpoint = import.meta.env.VITE_LEADERBOARD_ENDPOINT
   if (!endpoint) return null
@@ -275,6 +281,9 @@ export async function fetchLeaderboard(
     const u = new URL(endpoint)
     u.searchParams.set('board', BOARD)
     u.searchParams.set('date', dateKey)
+    // The viewer's own total: the server answers with its current rank, which
+    // the capped score list alone can't give a player below it.
+    if (yourScore !== undefined) u.searchParams.set('score', String(yourScore))
     const r = await fetch(u.toString())
     if (!r.ok) {
       log.warn('leaderboard', 'read rejected', { status: r.status })
@@ -296,6 +305,11 @@ export async function fetchLeaderboard(
       .map((score, i) => ({ score, name: names[i], streak: streaks[i] }))
       .filter((r) => typeof r.score === 'number')
     return {
+      ...(typeof data.rank === 'number' &&
+      Number.isInteger(data.rank) &&
+      data.rank >= 1
+        ? { rank: data.rank }
+        : {}),
       total: data.total,
       scores: rows.map((r) => r.score),
       names: rows.map((r) => (typeof r.name === 'string' ? r.name : '')),
@@ -316,10 +330,13 @@ export async function fetchLeaderboard(
 /**
  * Recompute the player's standing for DISPLAY from a fresh read of the board.
  * The submit-time standing is cached write-once, so "Nth of Y" would otherwise
- * freeze at the moment the player finished. `total` is always fresh; `rank` is
+ * freeze at the moment the player finished. `total` is always fresh. `rank`
+ * is the server's own answer when the read carried one (`fresh.rank` — sent
+ * when fetchLeaderboard was given the score). Without it (an older worker):
  * exact when the player's score is within the returned top-N window (every
  * higher score is then in the window), else the cached rank floored at
- * window + 1. Pure.
+ * window + 1 — which is stale as the field grows (issue #74), hence
+ * `fresh.rank`. Pure.
  */
 export function refreshStanding(
   cached: Standing,
@@ -332,7 +349,8 @@ export function refreshStanding(
   const capped = returned < fresh.total
   const smallestReturned = returned > 0 ? Math.min(...fresh.scores) : Infinity
   const inWindow = !capped || yourScore >= smallestReturned
-  const rank = inWindow ? greater + 1 : Math.max(cached.rank, returned + 1)
+  const rank =
+    fresh.rank ?? (inWindow ? greater + 1 : Math.max(cached.rank, returned + 1))
   const out: Standing = { rank, total }
   if (cached.streak) out.streak = cached.streak
   return out

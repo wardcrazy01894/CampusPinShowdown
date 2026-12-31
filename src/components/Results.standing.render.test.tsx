@@ -80,6 +80,8 @@ it('a lower-scoring replay still shows the standing of the device’s BEST entry
     />,
   )
   const standing = await screen.findByRole('button', { name: /1st of 2/ })
+  // The refresh asks the server to rank the device's BEST total (issue #74).
+  expect(fetchLeaderboard).toHaveBeenCalledWith('2026-10-29', 400)
   // The standing line is a link to the board.
   fireEvent.click(standing)
   expect(await screen.findByText(/🏆 Leaderboard/)).toBeTruthy()

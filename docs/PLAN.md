@@ -264,7 +264,11 @@ offline or a non-official game → the line and button are simply absent.
   for an account). Keep-max UPSERT makes a reload idempotent; the client caches
   the standing per (date, lineup) so it never re-POSTs, then refreshes rank and
   total from a fresh read (`refreshStanding`) so the line doesn't freeze at
-  finish time.
+  finish time. That read sends the player's own total (`GET …&score=`) and the
+  worker answers with its current `rank` over the whole field — the score
+  list stops at 100, so a player below it has no other way to learn where
+  they now stand (before this they kept their finish-time rank while the
+  total grew). It ranks a score, not a player: no id is sent.
 - **Server streak** (`streaks` table, survives the 90-day prune; never
   rewinds on an older-dated submission): returned with the standing. The
   results screen shows the **larger of local and server per field**

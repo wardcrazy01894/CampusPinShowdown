@@ -62,6 +62,39 @@ describe('replay-aware standing (one human = one competitor)', () => {
   })
 })
 
+describe('topScores rank of a score (fresh standing below the top-N window)', () => {
+  it('counts players whose BEST beats the score, even past the row limit', async () => {
+    await submit('device-A', 400, 'aaaa')
+    await submit('device-A', 350, 'bbbb') // same player, lower replay: one competitor
+    await submit('device-B', 380, 'aaaa')
+    await submit('device-C', 300, 'aaaa')
+    await submit('device-D', 300, 'aaaa')
+    // limit 1: the 300s are far outside the returned window.
+    const b = await topScores(db, 'usa', DAY, 1, 300)
+    expect(b.scores).toEqual([400])
+    expect(b.rank).toBe(3) // ties share a rank
+    expect((await topScores(db, 'usa', DAY, 1, 360)).rank).toBe(3)
+    expect((await topScores(db, 'usa', DAY, 1, 500)).rank).toBe(1)
+    expect((await topScores(db, 'usa', DAY, 1, 0)).rank).toBe(5)
+  })
+
+  it('an empty day ranks any score 1st of 0, and the total stays per player', async () => {
+    expect(await topScores(db, 'usa', DAY, 1, 300)).toMatchObject({
+      rank: 1,
+      total: 0,
+    })
+    await submit('device-A', 400, 'aaaa')
+    await submit('device-A', 350, 'bbbb')
+    await submit('device-B', 380, 'aaaa')
+    expect((await topScores(db, 'usa', DAY, 1, 300)).total).toBe(2)
+  })
+
+  it('sends no rank when no score is asked about', async () => {
+    await submit('device-A', 400, 'aaaa')
+    expect('rank' in (await topScores(db, 'usa', DAY))).toBe(false)
+  })
+})
+
 describe('topScores board (deduped to per-device best)', () => {
   it('shows one row per device — the best — and a device-count total', async () => {
     await submit('device-A', 400, 'aaaa')
