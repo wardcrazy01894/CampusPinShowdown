@@ -95,6 +95,33 @@ describe('topScores rank of a score (fresh standing below the top-N window)', ()
   })
 })
 
+describe('topScores guesses (what each player pinned)', () => {
+  const R = (pts) => JSON.stringify(pts.map((p, i) => [40 + i, -90 - i, p, 0]))
+  const submitR = (clientId, score, lineup, rounds) =>
+    upsertAndRank(
+      db,
+      { board: 'usa', date: DAY, clientId, score, lineup, rounds },
+      NOW,
+    )
+
+  it('carries the rounds and lineup of each player’s BEST row, paired with its score', async () => {
+    const best = R([100, 100, 100, 50, 50])
+    await submitR('device-A', 350, 'bbbb', R([100, 100, 50, 50, 50])) // lower replay
+    await submitR('device-A', 400, 'aaaa', best)
+    await submitR('device-B', 300, 'aaaa', null) // predates stored rounds
+    const b = await topScores(db, 'usa', DAY)
+    expect(b.scores).toEqual([400, 300])
+    expect(b.lineups).toEqual(['aaaa', 'aaaa'])
+    expect(b.rounds).toEqual([JSON.parse(best), null])
+  })
+
+  it('a stored value that is not a list of rounds comes back as null', async () => {
+    await submitR('device-A', 400, 'aaaa', '{"oops":1}')
+    await submitR('device-B', 300, 'aaaa', 'not json')
+    expect((await topScores(db, 'usa', DAY)).rounds).toEqual([null, null])
+  })
+})
+
 describe('topScores board (deduped to per-device best)', () => {
   it('shows one row per device — the best — and a device-count total', async () => {
     await submit('device-A', 400, 'aaaa')
@@ -104,6 +131,8 @@ describe('topScores board (deduped to per-device best)', () => {
       scores: [400, 300],
       names: ['', ''],
       streaks: [0, 0],
+      lineups: ['aaaa', 'aaaa'],
+      rounds: [null, null],
       total: 2,
     })
   })
@@ -125,7 +154,7 @@ describe('topScores board (deduped to per-device best)', () => {
     await submit('device-D', 100, 'aaaa')
     // A replay row must not duplicate or change the player's streak.
     await submit('device-A', 350, 'bbbb')
-    expect(await topScores(db, 'usa', DAY)).toEqual({
+    expect(await topScores(db, 'usa', DAY)).toMatchObject({
       scores: [400, 300, 200, 100],
       names: ['', '', '', ''],
       streaks: [2, 1, 0, 0],
@@ -135,7 +164,7 @@ describe('topScores board (deduped to per-device best)', () => {
 
   it('caps the returned rows at the limit but totals the whole field', async () => {
     for (let i = 0; i < 5; i++) await submit(`device-${i}`, 100 + i, 'aaaa')
-    expect(await topScores(db, 'usa', DAY, 3)).toEqual({
+    expect(await topScores(db, 'usa', DAY, 3)).toMatchObject({
       scores: [104, 103, 102],
       names: ['', '', ''],
       streaks: [0, 0, 0],

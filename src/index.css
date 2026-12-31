@@ -737,8 +737,53 @@ body,
   border-radius: 10px;
   font-variant-numeric: tabular-nums;
 }
-.board__row + .board__row {
+.board__item + .board__item .board__row {
   box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+/* A row whose guesses can be opened: the name side is a button. */
+.board__open {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.board__open:hover,
+.board__open:focus-visible {
+  color: var(--link);
+}
+.board__caret {
+  color: var(--link);
+  font-size: 13px;
+}
+/* The opened panel: that player's pins on the recap map, then each round. */
+.board__guesses {
+  padding: 4px 12px 14px;
+}
+/* Shorter than the results screen's recap map (42vh): this one sits inside a
+   list. Three classes, so it also beats the phone rule for .recap-map. */
+.board__guesses .map-container.recap-map {
+  height: 300px;
+  min-height: 0;
+}
+.board__guess-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.board__guess {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+.board__guess-pts {
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .board__row--you {
   background: rgba(127, 178, 255, 0.18);

@@ -137,23 +137,22 @@ const inRange = (n: unknown, lo: number, hi: number): n is number =>
   typeof n === 'number' && Number.isFinite(n) && n >= lo && n <= hi
 
 /**
- * The finished game behind one of the account's server results, for the
- * lineup this device would play on `dateKey` — or null when the row is not
- * one this build can show faithfully (another day, another lineup, no
- * per-round detail, or detail that does not add up).
+ * Stored rounds (`[lat, lng, points, hinted]` each) laid over `towns` in play
+ * order — or null when they cannot be shown faithfully (not a list, the wrong
+ * number of rounds, a pin off the globe, points out of range). The caller
+ * must already know the rounds were played on THESE towns (same lineup hash).
+ * Used for the account's own day on another device (gameFromDay) and for
+ * another player's guesses on the leaderboard.
  */
-export function gameFromDay(
-  dateKey: string,
+export function resultsFromRounds(
   towns: Town[],
-  day: ServerDay,
-): GameState | null {
-  if (day?.date !== dateKey || day.lineup !== lineupHash(towns)) return null
-  const rounds = day.rounds
+  rounds: unknown,
+): RoundResult[] | null {
   if (!Array.isArray(rounds) || rounds.length !== towns.length) return null
   const results: RoundResult[] = []
   for (const [i, r] of rounds.entries()) {
     if (!Array.isArray(r)) return null
-    const [lat, lng, score, hinted] = r
+    const [lat, lng, score, hinted] = r as unknown[]
     if (!inRange(lat, -90, 90) || !inRange(lng, -180, 180)) return null
     if (!inRange(score, 0, MAX_ROUND_SCORE) || !Number.isInteger(score))
       return null
@@ -168,6 +167,23 @@ export function gameFromDay(
       ...(hinted === 1 ? { hinted: true } : {}),
     })
   }
+  return results
+}
+
+/**
+ * The finished game behind one of the account's server results, for the
+ * lineup this device would play on `dateKey` — or null when the row is not
+ * one this build can show faithfully (another day, another lineup, no
+ * per-round detail, or detail that does not add up).
+ */
+export function gameFromDay(
+  dateKey: string,
+  towns: Town[],
+  day: ServerDay,
+): GameState | null {
+  if (day?.date !== dateKey || day.lineup !== lineupHash(towns)) return null
+  const results = resultsFromRounds(towns, day.rounds)
+  if (!results) return null
   if (totalScore(results) !== day.score) return null
   return {
     dateKey,

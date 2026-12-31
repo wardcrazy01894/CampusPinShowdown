@@ -258,6 +258,14 @@ export interface LeaderboardData {
   /** Parallel to `scores`: the player's current streak as of this day, 0
    *  when they have none to show. Absent from a worker that predates it. */
   streaks?: number[]
+  /** Parallel to `scores`: what that player pinned on their best completion
+   *  (`[lat, lng, points, hinted]` per round), or null when the server has
+   *  none. Only checked to be a list here; sync.ts:resultsFromRounds
+   *  validates it against the towns before anything is drawn. */
+  rounds?: (RoundTuple[] | null)[]
+  /** Parallel to `scores`: the lineup hash those rounds were played on
+   *  ('' when unknown). */
+  lineups?: string[]
   /** Where the score passed to fetchLeaderboard stands in the WHOLE field
    *  right now (1-based, ties share a rank). Absent when no score was sent,
    *  or from a worker that predates it. */
@@ -301,8 +309,16 @@ export async function fetchLeaderboard(
     // Keep score, name and streak paired: drop a malformed score WITH them.
     const names = Array.isArray(data.names) ? data.names : []
     const streaks = Array.isArray(data.streaks) ? data.streaks : []
+    const rounds = Array.isArray(data.rounds) ? data.rounds : []
+    const lineups = Array.isArray(data.lineups) ? data.lineups : []
     const rows = data.scores
-      .map((score, i) => ({ score, name: names[i], streak: streaks[i] }))
+      .map((score, i) => ({
+        score,
+        name: names[i],
+        streak: streaks[i],
+        rounds: rounds[i],
+        lineup: lineups[i],
+      }))
       .filter((r) => typeof r.score === 'number')
     return {
       ...(typeof data.rank === 'number' &&
@@ -320,6 +336,8 @@ export async function fetchLeaderboard(
           ? r.streak
           : 0,
       ),
+      rounds: rows.map((r) => (Array.isArray(r.rounds) ? r.rounds : null)),
+      lineups: rows.map((r) => (typeof r.lineup === 'string' ? r.lineup : '')),
     }
   } catch (e) {
     log.warn('leaderboard', 'read failed (network)', { error: String(e) })
@@ -366,6 +384,10 @@ export interface LeaderboardRow {
   streak: number
   /** True for the viewer's own row. */
   you: boolean
+  /** What this player pinned (see LeaderboardData.rounds), or null. */
+  rounds: RoundTuple[] | null
+  /** The lineup hash those rounds were played on; '' when unknown. */
+  lineup: string
 }
 
 /**
@@ -375,7 +397,8 @@ export interface LeaderboardRow {
  * also carries `yourName` when the viewer is signed in and it is there (so a
  * stranger tied with you is not highlighted in your place), else the first
  * UNNAMED row with that score (a row under another name is never the
- * viewer's). `streaks` runs parallel to `scores`, like `names`. Pure.
+ * viewer's). `streaks` runs parallel to `scores`, like `names`, and so do
+ * `guesses.rounds` / `guesses.lineups`. Pure.
  */
 export function buildLeaderboardRows(
   scores: number[],
@@ -383,6 +406,7 @@ export function buildLeaderboardRows(
   names: string[] = [],
   yourName = '',
   streaks: number[] = [],
+  guesses: Pick<LeaderboardData, 'rounds' | 'lineups'> = {},
 ): LeaderboardRow[] {
   // Stable sort: equal scores keep the server's order (earlier finisher first).
   const sorted = scores
@@ -390,15 +414,18 @@ export function buildLeaderboardRows(
       score,
       name: names[i] ?? '',
       streak: streaks[i] ?? 0,
+      rounds: guesses.rounds?.[i] ?? null,
+      lineup: guesses.lineups?.[i] ?? '',
     }))
     .sort((a, b) => b.score - a.score)
   let prevScore: number | null = null
   let prevRank = 0
-  const rows: LeaderboardRow[] = sorted.map(({ score, name, streak }, i) => {
+  const rows: LeaderboardRow[] = sorted.map((r, i) => {
+    const { score } = r
     const rank = prevScore !== null && score === prevScore ? prevRank : i + 1
     prevScore = score
     prevRank = rank
-    return { rank, score, name, streak, you: false }
+    return { rank, ...r, you: false }
   })
   for (const mine of yourScores) {
     const free = rows.filter((r) => !r.you && r.score === mine)

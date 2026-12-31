@@ -148,6 +148,9 @@ describe('leaderboard worker handler', () => {
       names: ['', '', ''],
       // No streak row → 0 (the board shows a streak only above 1).
       streaks: [0, 0, 0],
+      // No stored rounds / lineup on these rows.
+      lineups: ['', '', ''],
+      rounds: [null, null, null],
     })
   })
 

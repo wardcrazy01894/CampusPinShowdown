@@ -272,6 +272,17 @@ offline or a non-official game → the line and button are simply absent.
   list stops at 100, so a player below it has no other way to learn where
   they now stand (before this they kept their finish-time rank while the
   total grew). It ranks a score, not a player: no id is sent.
+- **Guesses.** A row on the board opens to show what that player pinned: the
+  recap map with their five guesses, then each round's distance and points
+  (`Leaderboard.tsx`; one row open at a time). The read returns, parallel to
+  `scores`, each player's `rounds` (`[lat, lng, points, hinted]` per round,
+  from their best completion — already stored for account sync) and the
+  `lineups` hash they were played on. A row opens only when it has rounds,
+  they were played on the SAME lineup the viewer has, and they pass
+  `resultsFromRounds` (`src/lib/sync.ts`); distances are recomputed for
+  display, points are the stored ones. The board is reachable only from the
+  results screen, so the viewer already knows the answers; the pins are
+  anonymous map points.
 - **Server streak** (`streaks` table, survives the 90-day prune; never
   rewinds on an older-dated submission): returned with the standing. The
   results screen shows the **larger of local and server per field**

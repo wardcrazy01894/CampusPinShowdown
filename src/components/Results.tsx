@@ -274,6 +274,12 @@ export function Results({
         yourScore={official ? bestScore : undefined}
         yourStanding={standing}
         onClose={() => setShowBoard(false)}
+        // The towns just played: rows played on the same lineup can open to
+        // show that player's guesses.
+        towns={results.map((r) => r.town)}
+        lineup={lineup}
+        bounds={bounds}
+        basemap={basemap}
       />
     )
   }

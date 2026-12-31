@@ -279,6 +279,17 @@ export async function upsertAndRank(
   return { rank: Number(row.better) + 1, total: Number(row.total) }
 }
 
+/** Stored rounds text → the list of rounds, or null when absent/unreadable. */
+function parseRounds(text) {
+  if (typeof text !== 'string') return null
+  try {
+    const v = JSON.parse(text)
+    return Array.isArray(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
 /** Max rows the view endpoint returns — caps the read so a busy day stays
  *  cheap and the anonymous list can't be scraped wholesale. */
 export const TOP_LIMIT = 100
@@ -292,6 +303,14 @@ export const TOP_LIMIT = 100
  * current streak, but only on the latest day they played — an older day's
  * board, or a player with no streak row, gets 0, since streak history is not
  * kept.
+ *
+ * `rounds` and `lineups` run parallel too: what the player pinned on their
+ * BEST completion (`[lat, lng, points, hinted]` per round, as submitted and
+ * validated by validateRounds; null for a row from before rounds were
+ * stored) and the lineup hash it was played on, so the client can tell
+ * whether those pins belong to the towns it is showing. This is what lets a
+ * row on the board open to show that player's guesses. Pins are anonymous
+ * map points; they say nothing about who the player is.
  *
  * With `yourScore`, the result also carries `rank`: where that score stands
  * in the WHOLE field right now (players whose best beats it, + 1 — the same
@@ -308,7 +327,15 @@ export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
     .prepare(
       `SELECT MAX(s.score) AS score, COALESCE(a.name, '') AS name,
          COALESCE(MAX(CASE WHEN st.last_played_date = s.date
-                           THEN st.current END), 0) AS streak
+                           THEN st.current END), 0) AS streak,
+         (SELECT b.rounds FROM scores b
+            WHERE b.board = s.board AND b.date = s.date
+              AND b.client_id = s.client_id
+            ORDER BY b.score DESC, b.created_at LIMIT 1) AS rounds,
+         (SELECT b.lineup FROM scores b
+            WHERE b.board = s.board AND b.date = s.date
+              AND b.client_id = s.client_id
+            ORDER BY b.score DESC, b.created_at LIMIT 1) AS lineup
        FROM scores s LEFT JOIN accounts a ON s.client_id = 'acct:' || a.id
          LEFT JOIN streaks st
            ON st.board = s.board AND st.client_id = s.client_id
@@ -349,6 +376,10 @@ export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
       typeof r.name === 'string' ? r.name : '',
     ),
     streaks: listRes.results.map((r) => Number(r.streak) || 0),
+    lineups: listRes.results.map((r) =>
+      typeof r.lineup === 'string' ? r.lineup : '',
+    ),
+    rounds: listRes.results.map((r) => parseRounds(r.rounds)),
   }
 }
 

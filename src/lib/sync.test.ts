@@ -12,6 +12,7 @@ import {
   mergeServerStreak,
   roundsOf,
   gameFromDay,
+  resultsFromRounds,
   planSync,
   streakClaim,
   submitClaim,
@@ -174,6 +175,33 @@ describe('streakClaim', () => {
       last: TODAY,
     })
     expect(streakClaim(streak(0, null, 0))).toBeUndefined()
+  })
+})
+
+describe('resultsFromRounds (another player’s pins, on this device’s towns)', () => {
+  it('rebuilds each round with a recomputed distance and the stored points', () => {
+    const r = resultsFromRounds(TOWNS, ROUNDS)!
+    expect(r.map((x) => x.score)).toEqual([100, 90, 80, 70, 60])
+    expect(r.map((x) => x.town)).toEqual(TOWNS)
+    expect(r[1].distanceMeters).toBeCloseTo(
+      haversineMeters(TOWNS[1], { lat: 30.5, lng: -97 }),
+    )
+    expect(r[2].hinted).toBe(true)
+  })
+
+  it('is null for anything it cannot show faithfully', () => {
+    expect(resultsFromRounds(TOWNS, null)).toBeNull()
+    expect(resultsFromRounds(TOWNS, 'x' as never)).toBeNull()
+    expect(resultsFromRounds(TOWNS, ROUNDS!.slice(0, 4))).toBeNull()
+    expect(
+      resultsFromRounds(TOWNS, [[999, 0, 10, 0], ...ROUNDS!.slice(1)]),
+    ).toBeNull()
+    expect(
+      resultsFromRounds(TOWNS, [[40, -90, 10.5, 0], ...ROUNDS!.slice(1)]),
+    ).toBeNull()
+    expect(
+      resultsFromRounds(TOWNS, ['pin' as never, ...ROUNDS!.slice(1)]),
+    ).toBeNull()
   })
 })
 
