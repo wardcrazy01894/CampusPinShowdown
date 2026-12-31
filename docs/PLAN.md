@@ -281,17 +281,26 @@ offline or a non-official game → the line and button are simply absent.
   finishes higher later, the next account sync raises it on the cached
   standing (`noteServerBest`), and the results screen picks it up on its
   next load.
-- **Snapshot reads.** The public read is served from one stored row per
-  (board, date) — `board_cache`, migration 0005; `boardSnapshot` /
-  `boardView` in `worker/leaderboard-lib.mjs` — rebuilt from the scores at
-  most once every 10 minutes. It holds the top list and every player's best score,
-  so the field size and the rank of any score come from it too. A rank or
-  total on screen can therefore be up to ten minutes old; a submit that belongs
-  on the top list drops the snapshot, so a player who makes the list sees
-  themselves at once. The client never lets the shown total fall below the
-  one its own submit returned, or below its rank (`refreshStanding`). Why:
-  D1 bills rows read against a daily cap, and an exact read per request cost
-  the day's whole score table every time (OPERATIONS §D1 read budget).
+- **Running counts.** "You placed Nth of Y" never re-reads the day. Two
+  small tables, kept exact by triggers on `scores` in the same transaction as
+  every change (migration 0006): `day_best` holds each player's best total
+  for the day (a player counts once, at their best, however many lineups
+  they replayed), and `day_hist` holds, in ONE row per day, how many players
+  have each best total. The field size is the sum of that row; the rank of a
+  score is one more than the count of higher totals. A submit reads those two
+  keyed rows (`STANDING_SQL`), and so does the board read (`dayCounts`) — so
+  rank and total are always exact and cost the same at 10 players or 10,000.
+  Before this, each submit walked one row per player already on the board,
+  so a day cost players²/2 rows (OPERATIONS §D1 read budget).
+- **Snapshot list.** The board's top-100 LIST (names, streaks, guesses) is
+  served from one stored row per (board, date) — `board_cache`, migration
+  0005; `boardSnapshot` / `boardView` in `worker/leaderboard-lib.mjs` —
+  rebuilt from the scores at most once every 10 minutes, and dropped when a
+  submit belongs on it, so a player who makes the list sees themselves at
+  once. Only the list can be stale (a name change, a streak, an order among
+  ties); the numbers come from the running counts. The client still never
+  lets the shown total fall below the one its own submit returned, or below
+  its rank (`refreshStanding`).
 - **Guesses.** A row on the board opens to show what that player pinned: the
   recap map with their five guesses, then each round's distance and points
   (`Leaderboard.tsx`; one row open at a time). The read returns, parallel to

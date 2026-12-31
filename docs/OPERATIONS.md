@@ -129,25 +129,60 @@ games' backends fail with it.
 On 2026-12-30 (~800 players) this worker read ~6M rows in 24 h, because every
 board read and every submit re-read the whole day's scores. Since then:
 
-- the board read comes from a **snapshot** row (`board_cache`, migration 0005) — one row per read. The snapshot is rebuilt at most once every ten
-  minutes per day (`SNAPSHOT_TTL_MS`), and when a submit makes the top 100;
-- the submit's standing query makes **one** pass over the day;
+- **rank and field size come from running counts** (`day_best`, `day_hist`,
+  migration 0006), kept exact by triggers on `scores`: a submit and a board
+  read each look at two keyed rows, however many people have played;
+- the board's top-100 **list** comes from a snapshot row (`board_cache`,
+  migration 0005), rebuilt at most once every ten minutes per day
+  (`SNAPSHOT_TTL_MS`) and when a submit makes the list;
 - an account's `/me` read finds its rows by key;
-- tests pin the query plans (`worker/leaderboard-db.test.mjs`).
+- tests pin the query plans and check the counts against the rows through
+  every kind of write (`worker/leaderboard-db.test.mjs`).
 
-What still grows with the day's player count (N players on the board):
+What a finished game costs now does not depend on how many have played:
+roughly 20 rows read (the submit, the triggers' keyed lookups, the board
+read) and about 8 rows written. What still grows with the day's player count
+N:
 
 | What               | Rows read each time                                                             | When                                        |
 | ------------------ | ------------------------------------------------------------------------------- | ------------------------------------------- |
-| snapshot rebuild   | about 2.5 × N                                                                   | at most every 10 min, + each top-100 submit |
-| submit             | about N                                                                         | every finished game                         |
+| list rebuild       | about N                                                                         | at most every 10 min, + each top-100 submit |
 | sign-in / register | the whole `scores` table, twice (`foldIntoAccount` has no index on `client_id`) | each sign-in                                |
 
-At 800 players a day that is roughly 0.3M rows for submits plus up to 0.3M
-for rebuilds — against 6M before. It still grows with the square of the
-player count, so a much bigger day needs the next step: build the standing
-from the snapshot on submit too, add an index on `scores(client_id)`, or take
-the Workers Paid plan ($5/month, 25 billion rows read a month).
+A day's list rebuilds come to about 170 × N rows (144 timed rebuilds at an
+average of N/2, plus about 100 rows per submit for the ones that make the
+list), so a day costs on the order of 200 rows per player: 0.16M at 800
+players, 2M at 10,000 — against 6M at 800 before any of this. On the Free
+plan the limit that bites first is then **rows written** (100,000 a day, so
+roughly 12,000 finished games) and worker requests (100,000 a day), not rows
+read.
+
+**Migration 0006 creates triggers — check it took before deploying.** D1's
+remote migration path splits statements itself and has mishandled trigger
+bodies; the file is written the way that path needs (a test pins it), but
+only the real apply proves it. After `npm run worker:migrate`, this must
+return `3, 0, 0`:
+
+```bash
+npx wrangler d1 execute cps-leaderboard --remote -c worker/wrangler.toml --command \
+  "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'scores_counts_%') AS triggers, (SELECT COUNT(*) FROM (SELECT board, date, client_id, MAX(score) FROM scores GROUP BY 1,2,3 EXCEPT SELECT board, date, client_id, score FROM day_best)) AS missing, (SELECT COUNT(*) FROM (SELECT board, date, client_id, score FROM day_best EXCEPT SELECT board, date, client_id, MAX(score) FROM scores GROUP BY 1,2,3)) AS stale"
+```
+
+If the apply fails with `incomplete input`, do NOT deploy (the current
+worker keeps working — it does not use these tables). Apply the file through
+the import path instead, `npx wrangler d1 execute cps-leaderboard --remote
+-c worker/wrangler.toml --file worker/migrations/0006_running_counts.sql`,
+record it so the next `migrations apply` does not retry it — `INSERT INTO
+d1_migrations (name) VALUES ('0006_running_counts.sql')` — and run the check
+again. Deploying the worker WITHOUT the migration breaks every submit and
+board read (they read `day_hist`). To undo the migration, drop the three
+triggers BEFORE the tables: with the triggers left behind every new result
+fails.
+
+The file is safe to run again at any time, and doing so is also the repair
+if the counts are ever doubted (it empties both tables and rebuilds them
+from `scores`). The triggers follow every write the worker makes; the one
+hand edit they do not follow is `INSERT OR REPLACE` over an existing score.
 
 To see what is spending the budget:
 

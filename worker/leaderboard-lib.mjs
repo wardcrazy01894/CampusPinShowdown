@@ -230,28 +230,64 @@ export function validateSubmission(body, now = new Date()) {
 // ---- Queries ----------------------------------------------------------------
 
 /**
- * The standing right after a submit (?1 board, ?2 date, ?3 player key):
- * `total` players, how many have a `better` best than this player's, and
- * the player's own `best`.
- *
- * ONE pass over the day's rows (D1 bills rows read; this runs on every
- * submit). The player's own best is a scalar lookup on the primary-key
- * prefix — `MAX(+score)`: the `+` keeps SQLite from answering MAX() by
- * walking idx_scores_rank (board, date, score) from the top until it meets
- * this player. leaderboard-db.test.mjs pins the plan.
+ * What the standing right after a submit is worked out from (?1 board,
+ * ?2 date, ?3 player key): the day's running `counts` and the player's own
+ * `best` — two keyed rows from the tables migration 0006 keeps with triggers
+ * on `scores`. It never reads the day's score rows: the old query walked one
+ * row per player on the board on EVERY submit, so a day cost players²/2 rows
+ * (D1 bills rows read). leaderboard-db.test.mjs pins the plan.
  */
 export const STANDING_SQL = `
-  SELECT COUNT(*) AS total,
-    COALESCE(SUM(score > (SELECT MAX(+score) FROM scores
-                          WHERE board = ?1 AND date = ?2 AND client_id = ?3)), 0)
-      AS better,
-    (SELECT MAX(+score) FROM scores
-       WHERE board = ?1 AND date = ?2 AND client_id = ?3) AS best
-  FROM (
-    SELECT MAX(score) AS score FROM scores
-    WHERE board = ?1 AND date = ?2
-    GROUP BY client_id
-  )`
+  SELECT
+    (SELECT counts FROM day_hist WHERE board = ?1 AND date = ?2) AS counts,
+    (SELECT score FROM day_best
+       WHERE board = ?1 AND date = ?2 AND client_id = ?3) AS best`
+
+/**
+ * `day_hist.counts` (JSON text, {"s450": 3, …}) → { 450: 3, … }: how many
+ * players have exactly that best total. Anything unreadable is an empty day;
+ * junk entries and zero counts are dropped. Pure.
+ */
+export function parseCounts(text) {
+  const out = {}
+  let raw
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return out
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  for (const [key, n] of Object.entries(raw)) {
+    const m = /^s(\d{1,3})$/.exec(key)
+    if (!m || !isValidScore(+m[1])) continue
+    if (Number.isInteger(n) && n > 0) out[+m[1]] = n
+  }
+  return out
+}
+
+/** Players on the day's board, from its counts. Pure. */
+function fieldSize(counts) {
+  let total = 0
+  for (const n of Object.values(counts)) total += n
+  return total
+}
+
+/** 1-based rank of `score`: players whose best beats it, + 1 (ties share a
+ *  rank — the same counting the exact read uses). Pure. */
+function rankOf(counts, score) {
+  let better = 0
+  for (const [s, n] of Object.entries(counts)) if (+s > score) better += n
+  return better + 1
+}
+
+/** The day's running counts (one keyed row), parsed. */
+export async function dayCounts(db, board, date) {
+  const row = await db
+    .prepare(`SELECT counts FROM day_hist WHERE board = ?1 AND date = ?2`)
+    .bind(board, date)
+    .first()
+  return parseCounts(row?.counts)
+}
 
 /**
  * UPSERT the player's score for (board, date, client_id, lineup) and read back
@@ -287,11 +323,15 @@ export async function upsertAndRank(
   const standing = db.prepare(STANDING_SQL).bind(board, date, clientId)
   const results = await db.batch([upsert, standing])
   const row = results[1].results[0]
-  const placed = { rank: Number(row.better) + 1, total: Number(row.total) }
+  const counts = parseCounts(row?.counts)
   // The player's best for the day as the server holds it — which, for an
   // account that also finished on another device, can be higher than the
-  // score just sent. The client ranks THAT score from then on (issue #76).
-  return Number.isInteger(row.best) ? { ...placed, best: row.best } : placed
+  // score just sent. It is the score the rank is for, and the client ranks
+  // THAT score from then on (issue #76).
+  const best = Number.isInteger(row?.best) ? row.best : score
+  // At least 1: the player is on the board, whatever the counts row says.
+  const total = Math.max(fieldSize(counts), 1)
+  return { rank: Math.min(rankOf(counts, best), total), total, best }
 }
 
 /** Stored rounds text → the list of rounds, or null when absent/unreadable. */
@@ -435,9 +475,9 @@ function listPayload(listRes) {
   }
 }
 
-/** How long a stored board snapshot is served before it is rebuilt. Ten
- *  minutes: a rebuild costs about 2.5 rows per player on the board, so at one
- *  a minute the rebuilds alone could spend the daily D1 allowance. */
+/** How long a stored board snapshot (the top list) is served before it is
+ *  rebuilt. Ten minutes: a rebuild walks the day's rows once, so at one a
+ *  minute the rebuilds alone could spend the daily D1 allowance. */
 export const SNAPSHOT_TTL_MS = 10 * 60_000
 
 /**
@@ -449,11 +489,12 @@ export const SNAPSHOT_TTL_MS = 10 * 60_000
  * an exact read per request the cost grew with the SQUARE of the player
  * count (see the migration for the numbers).
  *
- * The snapshot is the top list plus `bests` — every player's best score,
- * descending — so the field size and the rank of ANY score (boardView) come
- * from it too. It can therefore trail reality by up to the TTL: a rank or
- * total may be ten minutes old. A submit that should appear on the list drops
- * the snapshot (dropSnapshotIfListed), so that one is immediate.
+ * The snapshot is the top LIST only. The field size and the rank of any
+ * score do not come from it: they are read live from the day's running
+ * counts (dayCounts / boardView, migration 0006), so they are always exact.
+ * The list can trail reality by up to the TTL — except that a submit which
+ * should appear on it drops the snapshot (dropSnapshotIfListed), so that one
+ * is immediate. A rebuild costs one pass over the day's rows.
  *
  * Two requests racing on an expired snapshot may both rebuild it — harmless.
  * A failed write is logged and ignored: the board is still served.
@@ -469,28 +510,19 @@ export async function boardSnapshot(db, board, date, now, limit = TOP_LIMIT) {
   if (age >= 0 && age < SNAPSHOT_TTL_MS) {
     try {
       const snap = JSON.parse(row.payload)
-      if (Array.isArray(snap?.bests) && Array.isArray(snap?.scores)) return snap
+      if (Array.isArray(snap?.scores)) return snap
     } catch {
       // unreadable → rebuild below
     }
   }
-  const [listRes, bestsRes] = await db.batch([
-    db.prepare(TOP_SCORES_SQL).bind(board, date, limit),
-    db
-      .prepare(
-        `SELECT MAX(score) AS score FROM scores
-         WHERE board = ?1 AND date = ?2
-         GROUP BY client_id`,
-      )
-      .bind(board, date),
-  ])
-  const snap = {
-    ...listPayload(listRes),
-    bests: bestsRes.results.map((r) => Number(r.score)).sort((a, b) => b - a),
-  }
+  const listRes = await db
+    .prepare(TOP_SCORES_SQL)
+    .bind(board, date, limit)
+    .all()
+  const snap = listPayload(listRes)
   // An empty day is not stored: it costs nothing to rebuild, and a public
   // read for any date must not be able to mint rows.
-  if (snap.bests.length === 0) return snap
+  if (snap.scores.length === 0) return snap
   // The lowest listed score once the list is full; -1 while there is room.
   const floor = snap.scores.length >= limit ? snap.scores.at(-1) : -1
   try {
@@ -515,17 +547,17 @@ export async function boardSnapshot(db, board, date, now, limit = TOP_LIMIT) {
 }
 
 /**
- * What the read returns, from a snapshot: the list, the field size, and —
+ * What the read returns: the list from a snapshot, plus the field size and —
  * with `yourScore` — where that score stands (players whose best beats it,
- * + 1; the same counting as the exact read). Pure.
+ * + 1), both from the day's live `counts` (dayCounts), so they are exact
+ * however old the list is. Pure.
  */
-export function boardView(snap, yourScore) {
-  const { bests, ...list } = snap
+export function boardView(snap, counts, yourScore) {
+  // `bests` is what a snapshot stored before migration 0006 also carried.
+  const { bests: _unused, ...list } = snap
   return {
-    ...(yourScore === undefined
-      ? {}
-      : { rank: bests.filter((b) => b > yourScore).length + 1 }),
-    total: bests.length,
+    ...(yourScore === undefined ? {} : { rank: rankOf(counts, yourScore) }),
+    total: fieldSize(counts),
     ...list,
   }
 }
@@ -562,6 +594,10 @@ export async function pruneOldScores(db, cutoff) {
     .prepare(`DELETE FROM scores WHERE date < ?1`)
     .bind(cutoff)
     .run()
+  // The running counts of those days. AFTER the scores: deleting a score
+  // fires the trigger that keeps them, which would re-create a day's row.
+  await db.prepare(`DELETE FROM day_best WHERE date < ?1`).bind(cutoff).run()
+  await db.prepare(`DELETE FROM day_hist WHERE date < ?1`).bind(cutoff).run()
   return res?.meta?.changes ?? 0
 }
 

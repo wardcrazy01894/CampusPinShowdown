@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { freshDb } from './d1-test-helper.mjs'
 import {
@@ -6,6 +7,8 @@ import {
   TOP_SCORES_SQL,
   boardSnapshot,
   boardView,
+  dayCounts,
+  parseCounts,
   dropSnapshotIfListed,
   SNAPSHOT_TTL_MS,
   STANDING_SQL,
@@ -30,6 +33,15 @@ const NOW = 1_760_000_000_000
 const DAY = '2026-10-29'
 const submit = (clientId, score, lineup, date = DAY) =>
   upsertAndRank(db, { board: 'usa', date, clientId, score, lineup }, NOW)
+/** A bare score row, for a database from before the running counts. */
+const upsertExact = (clientId, score, lineup, date = DAY) =>
+  db
+    .prepare(
+      `INSERT INTO scores (board, date, client_id, lineup, score, created_at, updated_at)
+       VALUES ('usa', ?1, ?2, ?3, ?4, ?5, ?5)`,
+    )
+    .bind(date, clientId, lineup, score, NOW)
+    .run()
 
 describe('replay-aware standing (one human = one competitor)', () => {
   it('a replayer does not inflate the field: total counts devices, not rows', async () => {
@@ -259,7 +271,11 @@ describe('topScores board (deduped to per-device best)', () => {
 describe('boardSnapshot (one row per read instead of the whole day)', () => {
   const T0 = NOW
   const view = async (now, score) =>
-    boardView(await boardSnapshot(db, 'usa', DAY, now), score)
+    boardView(
+      await boardSnapshot(db, 'usa', DAY, now),
+      await dayCounts(db, 'usa', DAY),
+      score,
+    )
 
   it('serves the same board as an exact read, with the rank of a score', async () => {
     await submit('device-A', 400, 'aaaa')
@@ -275,13 +291,23 @@ describe('boardSnapshot (one row per read instead of the whole day)', () => {
     expect('rank' in (await view(T0))).toBe(false)
   })
 
-  it('is reused within the TTL and rebuilt after it', async () => {
+  it('the LIST is reused within the TTL and rebuilt after it; the counts are always live', async () => {
     await submit('device-A', 400, 'aaaa')
-    expect((await view(T0)).total).toBe(1)
     await submit('device-B', 300, 'aaaa')
-    // Still the stored snapshot: no re-read of the day's scores.
-    expect((await view(T0 + SNAPSHOT_TTL_MS - 1)).total).toBe(1)
-    expect((await view(T0 + SNAPSHOT_TTL_MS)).total).toBe(2)
+    const full = async (now) => {
+      const snap = await boardSnapshot(db, 'usa', DAY, now, 2)
+      return boardView(snap, await dayCounts(db, 'usa', DAY), 100)
+    }
+    expect(await full(T0)).toMatchObject({ total: 2, scores: [400, 300] })
+    await submit('device-C', 200, 'aaaa') // below the full list: no drop
+    await dropSnapshotIfListed(db, 'usa', DAY, 200)
+    // Still the stored list (no re-read of the day's scores)…
+    const stale = await full(T0 + SNAPSHOT_TTL_MS - 1)
+    expect(stale.scores).toEqual([400, 300])
+    // …but the field size and the rank are exact right away.
+    expect(stale).toMatchObject({ total: 3, rank: 4 })
+    await submit('device-D', 350, 'aaaa')
+    expect((await full(T0 + SNAPSHOT_TTL_MS)).scores).toEqual([400, 350])
   })
 
   it('a fresh snapshot is ONE row read: nothing but the cache row is queried', async () => {
@@ -305,6 +331,7 @@ describe('boardSnapshot (one row per read instead of the whole day)', () => {
     expect((await view(T0)).total).toBe(1)
     const empty = boardView(
       await boardSnapshot(db, 'usa', '2026-10-30', T0),
+      await dayCounts(db, 'usa', '2026-10-30'),
       250,
     )
     expect(empty).toMatchObject({ total: 0, scores: [], rank: 1 })
@@ -335,7 +362,7 @@ describe('boardSnapshot (one row per read instead of the whole day)', () => {
       await submit('device-A', 400, 'aaaa')
       await submit('device-B', 300, 'aaaa')
       const full = async (now) =>
-        boardView(await boardSnapshot(db, 'usa', DAY, now, 2)).scores
+        boardView(await boardSnapshot(db, 'usa', DAY, now, 2), {}).scores
       expect(await full(T0)).toEqual([400, 300])
       await submit('device-C', 300, 'aaaa') // ties the floor: listed after B
       await dropSnapshotIfListed(db, 'usa', DAY, 300)
@@ -354,6 +381,11 @@ describe('boardSnapshot (one row per read instead of the whole day)', () => {
     await pruneOldScores(db, '2026-08-01')
     const left = db.prepare('SELECT date FROM board_cache').all().results
     expect(left.map((r) => r.date)).toEqual([DAY])
+    // …and the running counts of the pruned days.
+    for (const t of ['day_best', 'day_hist'])
+      expect(
+        db.prepare(`SELECT DISTINCT date FROM ${t}`).all().results,
+      ).toEqual([{ date: DAY }])
   })
 })
 
@@ -384,18 +416,182 @@ describe('reads that must not grow with the player count', () => {
   })
 })
 
-describe('the submit standing query reads the day once', () => {
-  it('finds the player’s own best by key and makes a single pass', () => {
+describe('running counts (migration 0006): the standing never re-reads the day', () => {
+  /** What the counts must equal, straight from the score rows. */
+  const truth = () => {
+    const best = db
+      .prepare(
+        `SELECT board, date, client_id, MAX(score) AS score FROM scores
+         GROUP BY board, date, client_id ORDER BY board, date, client_id`,
+      )
+      .all().results
+    const hist = {}
+    for (const b of best) {
+      const day = (hist[`${b.board}|${b.date}`] ??= {})
+      day[b.score] = (day[b.score] ?? 0) + 1
+    }
+    return { best: best.map((b) => ({ ...b })), hist }
+  }
+  const stored = () => {
+    const best = db
+      .prepare(
+        `SELECT board, date, client_id, score FROM day_best
+         ORDER BY board, date, client_id`,
+      )
+      .all().results
+    const hist = {}
+    for (const r of db.prepare('SELECT * FROM day_hist').all().results) {
+      const counts = parseCounts(r.counts)
+      // A day whose last player left keeps an all-zero row until the prune.
+      if (Object.keys(counts).length) hist[`${r.board}|${r.date}`] = counts
+    }
+    return { best: best.map((b) => ({ ...b })), hist }
+  }
+
+  it('the submit reads two keyed rows — never the day', () => {
     const plan = db
       .prepare('EXPLAIN QUERY PLAN ' + STANDING_SQL)
       .bind('usa', DAY, 'device-A')
       .all()
       .results.map((r) => r.detail)
-    expect(plan.filter((d) => d.includes('(board=? AND date=?)'))).toHaveLength(
-      1,
-    ) // exactly one walk over the day's rows
-    expect(plan.join('\n')).toContain('(board=? AND date=? AND client_id=?)')
-    expect(plan.join('\n')).not.toContain('idx_scores_rank')
+      .join('\n')
+    expect(plan).toContain('day_hist')
+    expect(plan).toContain('day_best')
+    expect(plan).not.toMatch(/\bscores\b/)
+    expect(plan).not.toMatch(/SCAN (?!CONSTANT ROW)/) // two keyed SEARCHes
+    expect(plan.match(/SEARCH/g)).toHaveLength(2)
+  })
+
+  it('rank, total and best match an exact count for every player', async () => {
+    const plays = [
+      ['device-A', 400, 'aaaa'],
+      ['device-B', 400, 'aaaa'],
+      ['device-C', 300, 'aaaa'],
+      ['device-A', 350, 'bbbb'], // a lower replay: A stays one competitor at 400
+      ['device-C', 450, 'bbbb'], // a higher replay: C moves up
+      ['device-D', 0, 'aaaa'],
+    ]
+    for (const [c, sc, l] of plays) {
+      const got = await submit(c, sc, l)
+      const best = truth().best.find((b) => b.client_id === c && b.date === DAY)
+      const exact = await topScores(db, 'usa', DAY, 100, best.score)
+      expect(got).toEqual({
+        rank: exact.rank,
+        total: exact.total,
+        best: best.score,
+      })
+    }
+    expect(stored()).toEqual(truth())
+  })
+
+  it('stay exact through every kind of write (randomised)', async () => {
+    // A small deterministic generator: the same sequence on every run.
+    let seed = 20261231
+    const rnd = (n) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff
+      return seed % n
+    }
+    const clients = ['d1', 'd2', 'd3', 'd4', 'acct:1', 'acct:2']
+    const days = [DAY, '2026-10-30']
+    const lineups = ['aaaa', 'bbbb', 'cccc']
+    for (let step = 0; step < 600; step++) {
+      const c = clients[rnd(clients.length)]
+      const d = days[rnd(days.length)]
+      const l = lineups[rnd(lineups.length)]
+      const op = rnd(10)
+      if (op < 6) await submit(c, rnd(21) * 25, l, d)
+      else if (op === 6)
+        db.prepare(
+          `DELETE FROM scores WHERE client_id = ?1 AND date = ?2 AND lineup = ?3`,
+        )
+          .bind(c, d, l)
+          .run()
+      else if (op === 7) {
+        // What signing in does: fold a device's rows into an account…
+        const to = c.startsWith('acct:') ? 'acct:2' : 'acct:1'
+        if (to !== c) {
+          db.prepare(
+            `INSERT INTO scores (board, date, client_id, lineup, score, rounds, created_at, updated_at)
+             SELECT board, date, ?2, lineup, score, rounds, created_at, updated_at
+               FROM scores WHERE client_id = ?1
+             ON CONFLICT(board, date, client_id, lineup) DO UPDATE SET
+               score = MAX(score, excluded.score)`,
+          )
+            .bind(c, to)
+            .run()
+          db.prepare(`DELETE FROM scores WHERE client_id = ?1`).bind(c).run()
+        }
+      } else if (op === 8)
+        // …a hand edit of a score, down as well as up…
+        db.prepare(
+          `UPDATE scores SET score = ?4 WHERE client_id = ?1 AND date = ?2 AND lineup = ?3`,
+        )
+          .bind(c, d, l, rnd(21) * 25)
+          .run()
+      // …and a row moved to another day.
+      else
+        db.prepare(
+          `UPDATE OR IGNORE scores SET date = ?4 WHERE client_id = ?1 AND date = ?2 AND lineup = ?3`,
+        )
+          .bind(c, d, l, days[rnd(days.length)])
+          .run()
+      expect(stored(), `after step ${step}`).toEqual(truth())
+    }
+  })
+
+  it('the migration counts the results already stored', async () => {
+    db = freshDb({ before: '0006' })
+    await upsertExact('device-A', 400, 'aaaa')
+    await upsertExact('device-A', 350, 'bbbb')
+    await upsertExact('device-B', 400, 'aaaa')
+    await upsertExact('device-C', 125, 'aaaa', '2026-10-30')
+    db.applyMigration('0006_running_counts.sql')
+    expect(stored()).toEqual(truth())
+    expect(stored().hist).toEqual({
+      [`usa|${DAY}`]: { 400: 2 },
+      'usa|2026-10-30': { 125: 1 },
+    })
+    // Applying it again changes nothing (it is safe to re-run).
+    db.applyMigration('0006_running_counts.sql')
+    expect(stored()).toEqual(truth())
+    // And from here the triggers carry on.
+    await submit('device-D', 500, 'aaaa')
+    expect(stored()).toEqual(truth())
+  })
+
+  it('dayCounts + boardView give the field size and the rank of any score', async () => {
+    await submit('device-A', 400, 'aaaa')
+    await submit('device-B', 300, 'aaaa')
+    await submit('device-C', 300, 'aaaa')
+    const counts = await dayCounts(db, 'usa', DAY)
+    expect(counts).toEqual({ 400: 1, 300: 2 })
+    const snap = await boardSnapshot(db, 'usa', DAY, NOW)
+    expect(boardView(snap, counts, 300)).toMatchObject({ total: 3, rank: 2 })
+    expect(boardView(snap, counts, 500).rank).toBe(1)
+    expect(boardView(snap, counts, 0).rank).toBe(4)
+    expect(await dayCounts(db, 'usa', '2031-01-01')).toEqual({})
+  })
+
+  it('unreadable counts are an empty day, not a crash', () => {
+    for (const bad of [null, undefined, '', 'nope', '[1,2]'])
+      expect(parseCounts(bad)).toEqual({})
+    // Junk entries are dropped; zeros too (a count that went back to nothing).
+    expect(
+      parseCounts('{"s400":"x","zz":3,"s-1":2,"s300":2,"s250":0,"s501":1}'),
+    ).toEqual({ 300: 2 })
+  })
+
+  it('the migration file is written the way D1’s remote splitter needs', () => {
+    const sql = readFileSync(
+      new URL('./migrations/0006_running_counts.sql', import.meta.url),
+      'utf8',
+    )
+    expect(sql).not.toContain('\r')
+    for (const comment of sql.match(/--.*$/gm) ?? [])
+      expect(comment).not.toMatch(/;|\b(begin|end)\b/i)
+    expect(sql.match(/^BEGIN$/gm)).toHaveLength(3)
+    expect(sql.match(/^END;$/gm)).toHaveLength(3)
+    expect(sql).not.toMatch(/\bbegin\b|\bend\b/) // never lower case
   })
 })
 
