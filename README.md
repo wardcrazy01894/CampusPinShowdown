@@ -81,14 +81,15 @@ needs nothing.
 
 Add a query param to the URL:
 
-| Param              | Effect                                                                        |
-| ------------------ | ----------------------------------------------------------------------------- |
-| _(none)_           | Today's 5; **progress persists** across refreshes.                            |
-| `?reset`           | Same 5, but **drops the current game every refresh** (history + streak kept). |
-| `?shuffle`         | A **brand-new random 5 every refresh** — try different sets.                  |
-| `?date=YYYY-MM-DD` | Play a specific day's puzzle.                                                 |
-| `?celebrate`       | Force the strong-finish confetti/cheer on the results screen.                 |
-| `?debug`           | Verbose `[CPS]` logging in the console.                                       |
+| Param              | Effect                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| _(none)_           | Today's 5; **progress persists** across refreshes.                                        |
+| `?reset`           | Same 5, but **drops the current game every refresh** (history + streak kept).             |
+| `?shuffle`         | A **brand-new random 5 every refresh** — try different sets.                              |
+| `?date=YYYY-MM-DD` | Play a specific day's puzzle.                                                             |
+| `?celebrate`       | Force the strong-finish confetti/cheer on the results screen.                             |
+| `?promo`           | Show the WhereHePlay links on the results screen even after they were followed or hidden. |
+| `?debug`           | Verbose `[CPS]` logging in the console.                                                   |
 
 🐞 **Reporting a bug?** Use the in-app **🐛 report a bug** form (it attaches
 the session log for you), or run **`cpsDumpLogs()`** in the browser console

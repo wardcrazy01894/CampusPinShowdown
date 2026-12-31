@@ -5,7 +5,9 @@
  * current/best streak, and a "Copy result" button. Celebrates a strong finish
  * (confetti + cheer). On the OFFICIAL daily, detects the day rolling over under
  * an open tab and offers "Play today's puzzle" (a reload — day-advance is the
- * player's click, never automatic; see mode.ts:resolveSessionMode).
+ * player's click, never automatic; see mode.ts:resolveSessionMode). A link to
+ * WhereHePlay (CrossPromo, lib/promo.ts) sits under the score and under the
+ * share card until the player follows or hides it.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -16,7 +18,7 @@ import { ROUNDS_PER_DAY, getDateKey, puzzleNumber } from '../lib/daily'
 import { REGION } from '../lib/region'
 import { log } from '../lib/log'
 import { shouldCelebrate, countGreens } from '../lib/celebrate'
-import { isCelebrateTest } from '../lib/devmode'
+import { isCelebrateTest, isPromoTest } from '../lib/devmode'
 import { fireConfetti } from '../lib/confetti'
 import { playCheer } from '../lib/sound'
 import { tierLabel } from '../lib/tiers'
@@ -39,6 +41,8 @@ import { Leaderboard } from './Leaderboard'
 import { accountsEnabled, loadAccount } from '../lib/account'
 import { roundsOf, submitClaim } from '../lib/sync'
 import { tierStats, formatTierStats } from '../lib/stats'
+import { isPromoDone, markPromoDone, shouldShowPromo } from '../lib/promo'
+import { CrossPromo } from './CrossPromo'
 
 /** Whether the leaderboard endpoint is configured at build time. */
 const LEADERBOARD_ENABLED = Boolean(import.meta.env.VITE_LEADERBOARD_ENDPOINT)
@@ -223,6 +227,25 @@ export function Results({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // WhereHePlay link (lib/promo.ts), drawn twice — a slim strip under the
+  // score and a card under the share card — until the player follows or hides
+  // it. Following retires it for LATER visits only —
+  // the card stays put so nothing jumps under the click.
+  const [promo, setPromo] = useState(() =>
+    shouldShowPromo({
+      done: isPromoDone(),
+      forced: isPromoTest(window.location.search),
+    }),
+  )
+  function hidePromo() {
+    markPromoDone()
+    setPromo(false)
+  }
+  function followPromo() {
+    log.info('Results', 'followed WhereHePlay link')
+    markPromoDone()
+  }
+
   const maxTotal = ROUNDS_PER_DAY * MAX_ROUND_SCORE
   // Compute once so the copied text and the preview below can never diverge.
   const shareText = buildShareString(
@@ -322,6 +345,10 @@ export function Results({
         )}
       </div>
 
+      {promo && (
+        <CrossPromo compact onFollow={followPromo} onDismiss={hidePromo} />
+      )}
+
       {/* Day recap: every round on one map. Never shown mid-day (it would
           answer the remaining rounds) — Results only mounts once finished. */}
       <p className="results__legend">
@@ -402,6 +429,8 @@ export function Results({
       </div>
 
       <pre className="results__share">{shareText}</pre>
+
+      {promo && <CrossPromo onFollow={followPromo} onDismiss={hidePromo} />}
     </section>
   )
 }

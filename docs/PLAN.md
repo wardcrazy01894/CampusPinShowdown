@@ -45,6 +45,13 @@ numbered green markers, each guess as an amber pin with a dashed line; tap a
 results row to zoom to that round), an "ℹ️ About <school>" toggle under each
 row that opens the same school card (one open at a time; it never moves the
 map), and a Wordle-style share card (`📍 CampusPin Showdown #N`).
+**WhereHePlay link:** the results screen links to whereheplay.com (new tab)
+in two places (`CrossPromo`, `src/lib/promo.ts`): a slim strip right under
+the score, and a card under the share card. Both are in the page flow, never
+a popup, and show in any mode until the player follows either link or hides
+them with the ✕ on either one; that retires both on that device for good (its own
+`localStorage` key, `cps:promo:whereheplay`, outside the game save). `?promo`
+shows them again for testing.
 **Hint mode:** the state is withheld by design, but a round offers
 "💡 Reveal the region (−25 pts)"; taking it shows the town's **region** — one
 of eleven groups of 3–6 neighbouring states (`src/lib/hintRegions.ts`: "the

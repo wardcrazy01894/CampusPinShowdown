@@ -11,6 +11,8 @@
  *   ?date=YYYY-MM-DD → play a specific day's puzzle (persists, no reset).
  *   ?celebrate → force the strong-finish celebration (confetti + cheer) on the
  *                results screen regardless of score, to preview/tune it.
+ *   ?promo     → show the WhereHePlay card on the results screen even if this
+ *                device has already followed or hidden it (lib/promo.ts).
  *
  * All helpers are pure (take the location.search string) so they're testable.
  */
@@ -34,4 +36,12 @@ export function shouldShuffle(search: string): boolean {
  */
 export function isCelebrateTest(search: string): boolean {
   return new URLSearchParams(search).has('celebrate')
+}
+
+/**
+ * True for the `?promo` dev flag — shows the WhereHePlay card on the results
+ * screen even on a device that has already followed or hidden it.
+ */
+export function isPromoTest(search: string): boolean {
+  return new URLSearchParams(search).has('promo')
 }
