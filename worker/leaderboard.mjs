@@ -11,7 +11,9 @@
  * rejects non-function named exports on the entry module).
  *
  * Routes (the LAST path segment decides, so a route prefix is fine):
- *   GET  ?board=&date=                        → { total, scores[], names[] }
+ *   GET  ?board=&date=[&score=]               → { total, scores[], names[],
+ *                                               streaks[], rank? } (`rank` =
+ *                                               where `score` stands today)
  *   POST (any other path) { board, date, score, clientId, lineup, rounds?,
  *                           token? }          → { rank, total, streak? }
  *   POST /register { username, pass, name?, clientId? } → { token, username, name }
@@ -274,10 +276,20 @@ export default {
     // GET — view the day's board (read-only, anonymous: scores only).
     if (request.method === 'GET') {
       const q = new URL(request.url).searchParams
-      const vv = validateView({ board: q.get('board'), date: q.get('date') })
+      const vv = validateView({
+        board: q.get('board'),
+        date: q.get('date'),
+        score: q.get('score'),
+      })
       if (!vv.ok) return json({ error: vv.error }, vv.status, headers)
       try {
-        const board = await topScores(env.DB, vv.value.board, vv.value.date)
+        const board = await topScores(
+          env.DB,
+          vv.value.board,
+          vv.value.date,
+          undefined,
+          vv.value.score,
+        )
         return json({ ok: true, ...board }, 200, headers)
       } catch (e) {
         console.error('leaderboard read failed', {

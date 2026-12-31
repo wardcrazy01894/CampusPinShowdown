@@ -222,6 +222,40 @@ describe('fetchLeaderboard', () => {
   })
 })
 
+describe('fetchLeaderboard rank', () => {
+  const stub = (body: unknown) => {
+    vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example/')
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        calls.push(url)
+        return { ok: true, json: async () => body }
+      }),
+    )
+    return calls
+  }
+
+  it('asks for the rank of the given score and returns it', async () => {
+    const calls = stub({ total: 750, scores: [500], rank: 312 })
+    const data = await fetchLeaderboard('2026-12-30', 259)
+    expect(new URL(calls[0]).searchParams.get('score')).toBe('259')
+    expect(data?.rank).toBe(312)
+  })
+
+  it('sends no score when none is given, and drops a malformed rank', async () => {
+    const calls = stub({ total: 750, scores: [500], rank: 'first' })
+    const data = await fetchLeaderboard('2026-12-30')
+    expect(new URL(calls[0]).searchParams.has('score')).toBe(false)
+    expect(data && 'rank' in data).toBe(false)
+    for (const rank of [0, -3, 2.5]) {
+      stub({ total: 750, scores: [500], rank })
+      const d = await fetchLeaderboard('2026-12-30', 259)
+      expect(d && 'rank' in d).toBe(false)
+    }
+  })
+})
+
 describe('fetchLeaderboard names', () => {
   it('keeps each display name paired with its score', async () => {
     vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example/')
@@ -408,6 +442,25 @@ describe('buildLeaderboardRows with names', () => {
 })
 
 describe('refreshStanding', () => {
+  it('uses the server’s fresh rank below a capped window (issue #74: stuck at 157th)', () => {
+    // Finished 157th of ~400; the field has since grown to 750.
+    expect(
+      refreshStanding(
+        { rank: 157, total: 400, streak: { current: 3, best: 3 } },
+        { total: 750, scores: [500, 480, 460], rank: 289 },
+        300,
+      ),
+    ).toEqual({ rank: 289, total: 750, streak: { current: 3, best: 3 } })
+  })
+  it('the server’s rank also wins inside the window', () => {
+    expect(
+      refreshStanding(
+        { rank: 1, total: 3 },
+        { total: 5, scores: [500, 480, 460, 440, 420], rank: 3 },
+        460,
+      ).rank,
+    ).toBe(3)
+  })
   it('refreshes total and recomputes an exact rank inside the returned window', () => {
     expect(
       refreshStanding(

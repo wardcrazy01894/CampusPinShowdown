@@ -111,6 +111,16 @@ describe('validateView', () => {
       value: { board: 'usa', date: '2020-01-01' },
     })
   })
+  it('carries a valid score to rank, and drops a bad one without failing', () => {
+    const q = (score) =>
+      validateView({ board: 'usa', date: '2020-01-01', score })
+    expect(q('420').value.score).toBe(420)
+    expect(q('0').value.score).toBe(0)
+    for (const bad of ['', 'abc', '-1', '501', '4.5', null, undefined]) {
+      expect(q(bad).ok).toBe(true)
+      expect('score' in q(bad).value).toBe(false)
+    }
+  })
   it('rejects an unknown board and a malformed date', () => {
     expect(validateView({ board: 'mars', date: '2026-06-15' })).toMatchObject({
       ok: false,

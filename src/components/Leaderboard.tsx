@@ -50,7 +50,7 @@ export function Leaderboard({
 
   useEffect(() => {
     let live = true
-    fetchLeaderboard(dateKey).then((data) => {
+    fetchLeaderboard(dateKey, yourScore).then((data) => {
       if (!live) return
       if (!data || data.scores.length === 0) {
         setState({ phase: 'empty' })

@@ -173,7 +173,8 @@ export function validateRounds(raw, score) {
 
 /**
  * Validate a leaderboard VIEW query (read-only). Any real date is allowed
- * (read-only, capped), but the board must be known. Pure.
+ * (read-only, capped), but the board must be known. `score`, when valid, is
+ * carried through as a number. Pure.
  */
 export function validateView(query) {
   const board = String(query?.board ?? '')
@@ -182,7 +183,14 @@ export function validateView(query) {
   const date = String(query?.date ?? '')
   if (!isValidDateKey(date))
     return { ok: false, status: 400, error: 'invalid date' }
-  return { ok: true, value: { board, date } }
+  const value = { board, date }
+  // Optional `score`: the viewer's own total, to be ranked against the whole
+  // field (topScores). A missing or junk one is dropped, never an error — the
+  // board itself must still load.
+  const raw = query?.score
+  if (typeof raw === 'string' && /^\d{1,3}$/.test(raw) && isValidScore(+raw))
+    value.score = +raw
+  return { ok: true, value }
 }
 
 /**
@@ -284,8 +292,16 @@ export const TOP_LIMIT = 100
  * current streak, but only on the latest day they played — an older day's
  * board, or a player with no streak row, gets 0, since streak history is not
  * kept.
+ *
+ * With `yourScore`, the result also carries `rank`: where that score stands
+ * in the WHOLE field right now (players whose best beats it, + 1 — the same
+ * counting as upsertAndRank). The list stops at `limit`, so without this a
+ * player below it could never learn their current rank: the client was left
+ * showing the rank from the moment they finished while the field kept
+ * growing (issue #74). It is a rank for a score, not for a player — no id is
+ * involved, and nothing is revealed that the scores themselves don't.
  */
-export async function topScores(db, board, date, limit = TOP_LIMIT) {
+export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
   const list = db
     .prepare(
       `SELECT MAX(s.score) AS score, COALESCE(a.name, '') AS name,
@@ -305,8 +321,22 @@ export async function topScores(db, board, date, limit = TOP_LIMIT) {
        WHERE board = ?1 AND date = ?2`,
     )
     .bind(board, date)
-  const [listRes, countRes] = await db.batch([list, count])
+  const stmts = [list, count]
+  if (yourScore !== undefined)
+    stmts.push(
+      db
+        .prepare(
+          `SELECT COUNT(*) AS better FROM (
+             SELECT MAX(score) AS score FROM scores
+             WHERE board = ?1 AND date = ?2
+             GROUP BY client_id
+           ) WHERE score > ?3`,
+        )
+        .bind(board, date, yourScore),
+    )
+  const [listRes, countRes, betterRes] = await db.batch(stmts)
   return {
+    ...(betterRes ? { rank: Number(betterRes.results[0].better) + 1 } : {}),
     total: Number(countRes.results[0].total) || 0,
     scores: listRes.results.map((r) => Number(r.score)),
     names: listRes.results.map((r) =>

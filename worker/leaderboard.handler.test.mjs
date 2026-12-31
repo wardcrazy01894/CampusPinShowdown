@@ -22,14 +22,22 @@ const fakeDB = (rankRow = { better: 2, total: 10 }) => {
 }
 
 // Fake D1 for the GET view path: batch() returns [scoresResult, countResult].
-const fakeViewDB = (scores = [480, 455, 420], total = scores.length) => {
+// With a score to rank, a third statement rides in the batch: [.., betterResult].
+const fakeViewDB = (
+  scores = [480, 455, 420],
+  total = scores.length,
+  better = 0,
+) => {
   const stmt = { bind: () => stmt }
   return {
     prepare: vi.fn(() => stmt),
-    batch: vi.fn(async () => [
-      { results: scores.map((s) => ({ score: s })) },
-      { results: [{ total }] },
-    ]),
+    batch: vi.fn(async (stmts) =>
+      [
+        { results: scores.map((s) => ({ score: s })) },
+        { results: [{ total }] },
+        { results: [{ better }] },
+      ].slice(0, stmts.length),
+    ),
   }
 }
 
@@ -144,6 +152,28 @@ describe('leaderboard worker handler', () => {
       // No streak row → 0 (the board shows a streak only above 1).
       streaks: [0, 0, 0],
     })
+  })
+
+  it('GET with a score also returns that score’s fresh rank', async () => {
+    const env = makeEnv({ DB: fakeViewDB([480, 455, 420], 750, 311) })
+    const res = await handler.fetch(
+      get(`board=usa&date=${TODAY}&score=259`),
+      env,
+    )
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ total: 750, rank: 312 })
+  })
+
+  it('GET ignores a junk score: the board still loads, with no rank', async () => {
+    const env = makeEnv({ DB: fakeViewDB([480], 9, 5) })
+    const res = await handler.fetch(
+      get(`board=usa&date=${TODAY}&score=lots`),
+      env,
+    )
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.scores).toEqual([480])
+    expect('rank' in body).toBe(false)
   })
 
   it('GET rejects an unknown board / malformed date with 400', async () => {
