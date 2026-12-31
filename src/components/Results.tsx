@@ -72,6 +72,9 @@ export interface ResultsProps {
   /** Opens the account dialog. When given and signed out, the streak line
    *  offers to keep the streak across devices. */
   onOpenAccount?: () => void
+  /** Opens the in-app report form with a prefilled message; the school
+   *  cards offer "Suggest a fix" when given. */
+  onReport?: (message: string) => void
 }
 
 /**
@@ -96,6 +99,7 @@ export function Results({
   homeEpoch = 0,
   signedIn = false,
   onOpenAccount,
+  onReport,
 }: ResultsProps) {
   const [copied, setCopied] = useState(false)
   // Leaderboard standing: seed from any cached value (instant on reload), then
@@ -425,7 +429,12 @@ export function Results({
                 <span aria-hidden="true">ℹ️ </span>
                 About {promptSchool(r.town)} {about === i ? '▴' : '▾'}
               </button>
-              {about === i && <SchoolCard school={promptSchool(r.town)} />}
+              {about === i && (
+                <SchoolCard
+                  school={promptSchool(r.town)}
+                  onSuggest={onReport}
+                />
+              )}
             </li>
           )
         })}

@@ -6,7 +6,8 @@
  * reveal and shared by every card. Renders nothing until the row is known and
  * nothing at all when the school has no row or the file fails to load — the
  * game never depends on it. Used on the reveal (Game) and under each results
- * row (Results). Structure pinned by SchoolCard.render.test.tsx; CSS in
+ * row (Results). With `onSuggest` it ends with a "Suggest a fix" button that
+ * opens the report form prefilled with the school. Structure pinned by SchoolCard.render.test.tsx; CSS in
  * index.css (.school-card).
  */
 
@@ -18,13 +19,17 @@ import {
   loadSchoolFacts,
   wikipediaUrl,
 } from '../lib/schoolFacts'
+import { factCheckMessage } from '../lib/report'
 
 export interface SchoolCardProps {
   /** The round's prompt school (schools.ts:promptSchool) — the row key. */
   school: string
+  /** Open the in-app report form with this prefilled message. When given, the
+   *  card offers "Something wrong? Suggest a fix". */
+  onSuggest?: (message: string) => void
 }
 
-export function SchoolCard({ school }: SchoolCardProps) {
+export function SchoolCard({ school, onSuggest }: SchoolCardProps) {
   const [file, setFile] = useState<SchoolsFile | null>(null)
   useEffect(() => {
     let live = true
@@ -73,6 +78,17 @@ export function SchoolCard({ school }: SchoolCardProps) {
         </a>{' '}
         (CC BY-SA 4.0)
       </p>
+      {onSuggest && (
+        <p className="school-card__suggest">
+          Something wrong?{' '}
+          <button
+            type="button"
+            onClick={() => onSuggest(factCheckMessage(school))}
+          >
+            Suggest a fix
+          </button>
+        </p>
+      )}
     </aside>
   )
 }

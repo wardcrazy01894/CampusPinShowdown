@@ -61,6 +61,14 @@ export function BugReport({
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null)
   const widgetRef = useRef<HTMLDivElement | null>(null)
   const widgetIdRef = useRef<string | undefined>(undefined)
+  const textRef = useRef<HTMLTextAreaElement | null>(null)
+
+  // A prefilled message ("Something looks wrong about "X": ") is finished by
+  // typing AFTER it: put the caret at the end (iOS Safari leaves it at 0).
+  useEffect(() => {
+    const el = textRef.current
+    if (el) el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
 
   // Escape closes the overlay (it has no backdrop to click).
   useEffect(() => {
@@ -123,8 +131,16 @@ export function BugReport({
     }
   }, [])
 
+  // An open-ended prefill ("Something looks wrong about "X": ") says nothing
+  // until the player adds to it — sending it as is would file an empty public
+  // issue. A complete prefill ("Please add "X" to the game.") sends as it is.
+  const unfinished =
+    initialMessage.trim().endsWith(':') &&
+    message.trim() === initialMessage.trim()
+  const canSend = message.trim() !== '' && !unfinished
+
   async function send() {
-    if (!message.trim() || status === 'sending') return
+    if (!canSend || status === 'sending') return
     const turnstileToken = TURNSTILE_KEY
       ? getTurnstileToken(widgetIdRef.current)
       : undefined
@@ -208,9 +224,10 @@ export function BugReport({
         <>
           <p style={{ marginTop: 0, opacity: 0.75 }}>
             Tell us what happened — what you did and what went wrong. Or ask for
-            a town to be added.
+            a town to be added, or tell us a school fact that is wrong.
           </p>
           <textarea
+            ref={textRef}
             autoFocus
             value={message}
             onChange={(e) => setMessage(e.target.value)}
@@ -253,8 +270,8 @@ export function BugReport({
           )}
           <button
             onClick={send}
-            disabled={!message.trim() || status === 'sending'}
-            style={{ ...btn, opacity: message.trim() ? 1 : 0.5 }}
+            disabled={!canSend || status === 'sending'}
+            style={{ ...btn, opacity: canSend ? 1 : 0.5 }}
           >
             {status === 'sending' ? 'Sending…' : 'Send report'}
           </button>

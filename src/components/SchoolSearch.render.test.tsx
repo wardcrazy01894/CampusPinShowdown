@@ -111,4 +111,30 @@ describe('SchoolSearch — in-app request', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(2)
   })
+
+  it('lets a player flag a mistake about a school that IS in the game (issue #83)', () => {
+    const onRequest = vi.fn()
+    const { container } = render(
+      <SchoolSearch towns={towns} onClose={() => {}} onRequest={onRequest} />,
+    )
+    search('purdue')
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Report a mistake about Purdue University',
+      }),
+    )
+    expect(onRequest).toHaveBeenCalledWith(
+      'Something looks wrong about "Purdue University": ',
+    )
+    // Still no spoilers on the screen.
+    expect(container.textContent).not.toContain('Lafayette')
+  })
+
+  it('has no mistake button without onRequest', () => {
+    render(<SchoolSearch towns={towns} onClose={() => {}} />)
+    search('purdue')
+    expect(
+      screen.queryByRole('button', { name: /Report a mistake/ }),
+    ).toBeNull()
+  })
 })

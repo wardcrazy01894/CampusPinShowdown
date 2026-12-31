@@ -66,6 +66,9 @@ export interface GameProps {
   signedIn?: boolean
   /** Opens the account dialog; Results offers it to a signed-out player. */
   onOpenAccount?: () => void
+  /** Opens the in-app report form with a prefilled message; the school
+   *  cards (reveal and results) offer "Suggest a fix" when given. */
+  onReport?: (message: string) => void
 }
 
 export function Game({
@@ -81,6 +84,7 @@ export function Game({
   homeEpoch = 0,
   signedIn = false,
   onOpenAccount,
+  onReport,
 }: GameProps) {
   // One read of saved state at mount, shared by both the game + streak init.
   const [initial] = useState(() => loadState(storageId))
@@ -271,6 +275,7 @@ export function Game({
         homeEpoch={homeEpoch}
         signedIn={signedIn}
         onOpenAccount={onOpenAccount}
+        onReport={onReport}
       />
     )
   }
@@ -324,7 +329,10 @@ export function Game({
             <p className="play__sub">{schoolsLine(currentTown.schools)}</p>
             {/* Fun fact + stats for the school just asked about. Only after the
               reveal: the fact names the town. Fetched lazily on first use. */}
-            <SchoolCard school={promptSchool(currentTown)} />
+            <SchoolCard
+              school={promptSchool(currentTown)}
+              onSuggest={onReport}
+            />
           </>
         ) : (
           <>

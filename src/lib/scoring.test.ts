@@ -200,6 +200,10 @@ describe('scoreEmoji', () => {
     expect(scoreEmoji(49)).toBe('🟧')
     expect(scoreEmoji(20)).toBe('🟧')
     expect(scoreEmoji(19)).toBe('⬛')
-    expect(scoreEmoji(0)).toBe('⬛')
+    expect(scoreEmoji(1)).toBe('⬛')
+  })
+  it('gives a round that scored nothing a 🍤 (issue #84), dated or not', () => {
+    expect(scoreEmoji(0)).toBe('🍤')
+    expect(scoreEmoji(0, '2026-10-30')).toBe('🍤')
   })
 })

@@ -118,12 +118,14 @@ export function perfectEmoji(dateKey: string): string {
 /**
  * Score → tier emoji for the share bar and results rows. With a `dateKey`, a
  * perfect 100 gets that day's special emoji instead of plain green; without
- * one (legacy callers), 100 is just a 🟩.
+ * one (legacy callers), 100 is just a 🟩. A round that scored nothing at all
+ * is a 🍤 (owner request, issue #84) — 1–19 stays ⬛.
  */
 export function scoreEmoji(score: number, dateKey?: string): string {
   if (score >= MAX_ROUND_SCORE && dateKey) return perfectEmoji(dateKey)
   if (score >= 80) return '🟩'
   if (score >= 50) return '🟨'
   if (score >= 20) return '🟧'
+  if (score <= 0) return '🍤'
   return '⬛'
 }

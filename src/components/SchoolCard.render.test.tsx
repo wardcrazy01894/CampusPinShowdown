@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, waitFor } from '@testing-library/react'
+import {
+  render,
+  cleanup,
+  screen,
+  waitFor,
+  fireEvent,
+} from '@testing-library/react'
 import { SchoolCard } from './SchoolCard'
 import { resetSchoolFactsCache } from '../lib/schoolFacts'
 import type { SchoolsFile } from '../types'
@@ -106,5 +112,29 @@ describe('SchoolCard', () => {
       <SchoolCard school="Texas Tech University" />,
     )
     await waitFor(() => expect(c2.textContent).toBe(''))
+  })
+
+  it('offers "suggest a fix" when onSuggest is given, prefilled with the school (issue #83)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => file })),
+    )
+    const onSuggest = vi.fn()
+    render(<SchoolCard school="Tiny College" onSuggest={onSuggest} />)
+    await waitFor(() => expect(screen.getByText(/It is tiny/)).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /Suggest a fix/ }))
+    expect(onSuggest).toHaveBeenCalledWith(
+      'Something looks wrong about "Tiny College": ',
+    )
+  })
+
+  it('has no "suggest a fix" without onSuggest', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => file })),
+    )
+    render(<SchoolCard school="Tiny College" />)
+    await waitFor(() => expect(screen.getByText(/It is tiny/)).toBeTruthy())
+    expect(screen.queryByRole('button', { name: /Suggest a fix/ })).toBeNull()
   })
 })

@@ -502,6 +502,7 @@ export function App() {
         towns={today}
         official={mode.official}
         onPhaseChange={setPhase}
+        onReport={setReporting}
         basemap={basemap}
         onBasemapChange={changeBasemap}
       />
