@@ -160,6 +160,18 @@
       "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
     },
     {
+      "id": "asheville-nc",
+      "name": "Asheville",
+      "state": "North Carolina",
+      "stateCode": "NC",
+      "schools": ["University of North Carolina Asheville"],
+      "lat": 35.5954,
+      "lng": -82.5508,
+      "difficulty": "medium",
+      "source": "nominatim",
+      "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
+    },
+    {
       "id": "ashland-or",
       "name": "Ashland",
       "state": "Oregon",
@@ -223,6 +235,18 @@
       "lat": 32.6099,
       "lng": -85.4808,
       "difficulty": "easy",
+      "source": "nominatim",
+      "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
+    },
+    {
+      "id": "aurora-il",
+      "name": "Aurora",
+      "state": "Illinois",
+      "stateCode": "IL",
+      "schools": ["Aurora University"],
+      "lat": 41.7572,
+      "lng": -88.3148,
+      "difficulty": "hard",
       "source": "nominatim",
       "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
     },
@@ -540,6 +564,18 @@
       "lat": 42.8864,
       "lng": -78.8781,
       "difficulty": "medium",
+      "source": "nominatim",
+      "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
+    },
+    {
+      "id": "buies-creek-nc",
+      "name": "Buies Creek",
+      "state": "North Carolina",
+      "stateCode": "NC",
+      "schools": ["Campbell University"],
+      "lat": 35.4132,
+      "lng": -78.7356,
+      "difficulty": "hard",
       "source": "nominatim",
       "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
     },
@@ -1138,6 +1174,22 @@
       "schools": ["Delaware State University"],
       "lat": 39.1582,
       "lng": -75.5244,
+      "difficulty": "hard",
+      "source": "nominatim",
+      "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
+    },
+    {
+      "id": "dubuque-ia",
+      "name": "Dubuque",
+      "state": "Iowa",
+      "stateCode": "IA",
+      "schools": [
+        "Loras College",
+        "University of Dubuque",
+        "Clarke University"
+      ],
+      "lat": 42.5006,
+      "lng": -90.6648,
       "difficulty": "hard",
       "source": "nominatim",
       "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
@@ -1814,6 +1866,18 @@
       "schools": ["Fort Hays State University"],
       "lat": 38.871,
       "lng": -99.3312,
+      "difficulty": "hard",
+      "source": "nominatim",
+      "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
+    },
+    {
+      "id": "high-point-nc",
+      "name": "High Point",
+      "state": "North Carolina",
+      "stateCode": "NC",
+      "schools": ["High Point University"],
+      "lat": 35.9557,
+      "lng": -80.0053,
       "difficulty": "hard",
       "source": "nominatim",
       "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
@@ -3024,6 +3088,18 @@
       "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
     },
     {
+      "id": "pembroke-nc",
+      "name": "Pembroke",
+      "state": "North Carolina",
+      "stateCode": "NC",
+      "schools": ["University of North Carolina at Pembroke"],
+      "lat": 34.6801,
+      "lng": -79.1933,
+      "difficulty": "hard",
+      "source": "nominatim",
+      "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
+    },
+    {
       "id": "peoria-il",
       "name": "Peoria",
       "state": "Illinois",
@@ -3399,6 +3475,18 @@
       "schools": ["Willamette University"],
       "lat": 44.9392,
       "lng": -123.0331,
+      "difficulty": "hard",
+      "source": "nominatim",
+      "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"
+    },
+    {
+      "id": "salem-va",
+      "name": "Salem",
+      "state": "Virginia",
+      "stateCode": "VA",
+      "schools": ["Roanoke College"],
+      "lat": 37.2932,
+      "lng": -80.0557,
       "difficulty": "hard",
       "source": "nominatim",
       "attribution": "© OpenStreetMap contributors (ODbL), via Nominatim"

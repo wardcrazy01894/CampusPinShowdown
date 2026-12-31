@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-03",
+  "generated": "2026-12-31",
   "attribution": "School facts from Wikipedia (CC BY-SA 4.0) and Wikidata (CC0); U.S. News & World Report Best Colleges 2026 ranks as recorded on Wikipedia. Fun facts: CampusPin Showdown.",
   "rankingEdition": 2026,
   "schools": [
@@ -259,6 +259,31 @@
         "Lane Evans (congressman, attorney)",
         "Dave Allen (television and film actor and comedian)",
         "Ken Anderson (football player and coach)"
+      ]
+    },
+    {
+      "school": "Aurora University",
+      "wikipedia": "Aurora University",
+      "funFact": "Founded in 1893 as Mendota Seminary in Mendota, Illinois, the school picked up and moved to Aurora in 1912, taking the city's name with it. Its teams are the Spartans.",
+      "type": "Private",
+      "founded": 1893,
+      "undergrad": 4106,
+      "postgrad": 1817,
+      "students": 5923,
+      "enrollmentAsOf": "fall 2024",
+      "nickname": "Spartans",
+      "division": "NCAA Division III",
+      "conference": "NACC",
+      "ranking": {
+        "list": "National Universities",
+        "rank": 273
+      },
+      "alumni": [
+        "Brandon Johnson (Mayor of Chicago)",
+        "Tom Weisner (politician)",
+        "Zheng Yonghui (translator)",
+        "Shannon Downey (crafter and activist)",
+        "Norma Hernandez"
       ]
     },
     {
@@ -748,6 +773,23 @@
         "Chris Wondolowski (soccer player)",
         "Adnan Khashoggi (businessman)",
         "Don Young (politician)"
+      ]
+    },
+    {
+      "school": "Campbell University",
+      "wikipedia": "Campbell University",
+      "funFact": "Its teams are the Fighting Camels, one of the only camel mascots in college sports. The school began in 1887 as Buies Creek Academy, founded by a local preacher, James Archibald Campbell.",
+      "type": "Private",
+      "founded": 1887,
+      "students": 5000,
+      "mascot": "Gaylord the Camel",
+      "nickname": "Fighting Camels",
+      "division": "NCAA Division I FCS",
+      "conference": "CAA",
+      "alumni": [
+        "Gaylord Perry (Hall of Fame baseball player)",
+        "Paul Green (playwright)",
+        "Eric Griffin (basketball player)"
       ]
     },
     {
@@ -2289,6 +2331,27 @@
       ]
     },
     {
+      "school": "High Point University",
+      "wikipedia": "High Point University",
+      "funFact": "Founded in 1924 in the city long billed as the 'Furniture Capital of the World'. The Panthers reached their first NCAA Division I men's basketball tournament in 2025.",
+      "type": "Private",
+      "founded": 1924,
+      "undergrad": 5135,
+      "postgrad": 1196,
+      "students": 6335,
+      "mascot": "Prowler the Panther",
+      "nickname": "Panthers",
+      "division": "NCAA Division I",
+      "conference": "Big South Conference",
+      "alumni": [
+        "Donna Fargo (country singer-songwriter)",
+        "Gene Littles (basketball player and coach)",
+        "Austin Dillon (racing driver)",
+        "Taylor Milne (middle distance runner)",
+        "Akeem Scott (basketball player)"
+      ]
+    },
+    {
       "school": "Hillsdale College",
       "wikipedia": "Hillsdale College",
       "funFact": "Hillsdale accepts no federal or state money at all, not even student aid, and was the second college in the nation to grant degrees to women, in 1844.",
@@ -2930,6 +2993,28 @@
         "Matt Van Oekel (soccer player)",
         "Tina Barrett (professional golfer)",
         "William E. Todd (diplomat)"
+      ]
+    },
+    {
+      "school": "Loras College",
+      "wikipedia": "Loras College",
+      "funFact": "Iowa's first college, founded in 1839 by Bishop Mathias Loras. Its teams are the Duhawks, a blend of 'Dubuque' and 'Hawks' coined by a Detroit sportswriter in 1924.",
+      "type": "Private",
+      "founded": 1839,
+      "undergrad": 1169,
+      "postgrad": 66,
+      "students": 1235,
+      "enrollmentAsOf": "fall 2024",
+      "mascot": "Dewey",
+      "nickname": "Duhawks",
+      "division": "NCAA Division III",
+      "conference": "ARC",
+      "alumni": [
+        "Darin LaHood (politician)",
+        "Rod Blum (politician)",
+        "Dennis Marion Schnurr (archbishop)",
+        "John Joseph Myers (archbishop)",
+        "Bill Lipinski (politician)"
       ]
     },
     {
@@ -4174,6 +4259,23 @@
         "Al Jarreau (jazz and pop singer)",
         "Laura Ramsey (actress)"
       ]
+    },
+    {
+      "school": "Roanoke College",
+      "wikipedia": "Roanoke College",
+      "funFact": "Founded in 1842, it is the second-oldest Lutheran-related college in America and one of the few Southern colleges that stayed open through the Civil War. Its teams are the Maroons.",
+      "type": "Private",
+      "founded": 1842,
+      "students": 1759,
+      "mascot": "Rooney",
+      "nickname": "Maroons",
+      "division": "NCAA Division III",
+      "conference": "ODAC",
+      "ranking": {
+        "list": "National Liberal Arts Colleges",
+        "rank": 130
+      },
+      "alumni": ["Kim Kyu-sik (politician and academic)", "John Payne (actor)"]
     },
     {
       "school": "Rollins College",
@@ -6402,6 +6504,32 @@
       ]
     },
     {
+      "school": "University of North Carolina Asheville",
+      "wikipedia": "University of North Carolina at Asheville",
+      "funFact": "The UNC system's designated public liberal arts university. It began in 1927 as Buncombe County Junior College, and its Bulldogs play in the Blue Ridge Mountains.",
+      "type": "Public",
+      "founded": 1927,
+      "undergrad": 3030,
+      "postgrad": 24,
+      "students": 3054,
+      "enrollmentAsOf": "fall 2024",
+      "mascot": "Rocky",
+      "nickname": "Bulldogs",
+      "division": "NCAA Division I",
+      "conference": "Big South",
+      "ranking": {
+        "list": "National Liberal Arts Colleges",
+        "rank": 135
+      },
+      "alumni": [
+        "Princess Sofia of Romania (Royal)",
+        "Jason Faunt (actor)",
+        "Andrew Rowsey (basketball player)",
+        "Keith Hornsby (basketball player)",
+        "Tony Campana (baseball player)"
+      ]
+    },
+    {
       "school": "University of North Carolina Wilmington",
       "wikipedia": "University of North Carolina Wilmington",
       "funFact": "UNCW's Seahawks share a campus with a marine science center on the Intracoastal Waterway, and the school was once a two-year college for returning WWII veterans.",
@@ -6477,6 +6605,30 @@
         "Cedric Maxwell (basketball player)",
         "Jon Busch (soccer player)",
         "Richard Hudson (businessman and politician)"
+      ]
+    },
+    {
+      "school": "University of North Carolina at Pembroke",
+      "wikipedia": "University of North Carolina at Pembroke",
+      "funFact": "Founded in 1887 as the Croatan Normal School to train American Indian teachers, starting with one teacher and 15 students. It remains North Carolina's historically American Indian university; its teams are the Braves.",
+      "type": "Public",
+      "founded": 1887,
+      "undergrad": 5644,
+      "postgrad": 2023,
+      "students": 7667,
+      "mascot": "BraveHawk the Red-Tailed Hawk",
+      "nickname": "Braves",
+      "division": "NCAA Division II",
+      "conference": "Conference Carolinas",
+      "ranking": {
+        "list": "Regional",
+        "rank": 65
+      },
+      "alumni": [
+        "Kelvin Sampson (basketball player and coach)",
+        "Derek Brunson (sport wrestler and martial artist)",
+        "Jerry P. Lanier (Ambassador)",
+        "Stephen Ademolu (football player)"
       ]
     },
     {

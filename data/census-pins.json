@@ -92,6 +92,13 @@
       "geoid": "0602476",
       "alandKm2": 24
     },
+    "asheville-nc": {
+      "lat": 35.570972,
+      "lng": -82.552725,
+      "place": "Asheville city",
+      "geoid": "3702140",
+      "alandKm2": 118
+    },
     "ashland-or": {
       "lat": 42.192216,
       "lng": -122.69825,
@@ -126,6 +133,13 @@
       "place": "Auburn city",
       "geoid": "0103076",
       "alandKm2": 163
+    },
+    "aurora-il": {
+      "lat": 41.763455,
+      "lng": -88.290099,
+      "place": "Aurora city",
+      "geoid": "1703012",
+      "alandKm2": 117
     },
     "austin-tx": {
       "lat": 30.298622,
@@ -308,6 +322,13 @@
       "place": "Buffalo city",
       "geoid": "3611000",
       "alandKm2": 105
+    },
+    "buies-creek-nc": {
+      "lat": 35.40785,
+      "lng": -78.743178,
+      "place": "Buies Creek CDP",
+      "geoid": "3708760",
+      "alandKm2": 8
     },
     "burlington-vt": {
       "lat": 44.491927,
@@ -651,6 +672,13 @@
       "place": "Dover city",
       "geoid": "1021200",
       "alandKm2": 62
+    },
+    "dubuque-ia": {
+      "lat": 42.498901,
+      "lng": -90.707258,
+      "place": "Dubuque city",
+      "geoid": "1922395",
+      "alandKm2": 81
     },
     "duluth-mn": {
       "lat": 46.774458,
@@ -1043,6 +1071,13 @@
       "place": "Hays city",
       "geoid": "2031100",
       "alandKm2": 23
+    },
+    "high-point-nc": {
+      "lat": 35.990803,
+      "lng": -79.992713,
+      "place": "High Point city",
+      "geoid": "3731400",
+      "alandKm2": 149
     },
     "hillsdale-mi": {
       "lat": 41.927461,
@@ -1730,6 +1765,13 @@
       "geoid": "3959234",
       "alandKm2": 20
     },
+    "pembroke-nc": {
+      "lat": 34.676625,
+      "lng": -79.193397,
+      "place": "Pembroke town",
+      "geoid": "3751080",
+      "alandKm2": 8
+    },
     "peoria-il": {
       "lat": 40.751641,
       "lng": -89.617198,
@@ -1946,6 +1988,13 @@
       "place": "Salem city",
       "geoid": "4164900",
       "alandKm2": 127
+    },
+    "salem-va": {
+      "lat": 37.285333,
+      "lng": -80.055241,
+      "place": "Salem city",
+      "geoid": "5170000",
+      "alandKm2": 38
     },
     "salisbury-md": {
       "lat": 38.375328,

@@ -9,7 +9,7 @@
 [![CI](https://github.com/wardcrazy01894/CampusPinShowdown/actions/workflows/ci.yml/badge.svg)](https://github.com/wardcrazy01894/CampusPinShowdown/actions/workflows/ci.yml)
 [![deploy](https://github.com/wardcrazy01894/CampusPinShowdown/actions/workflows/deploy.yml/badge.svg)](https://github.com/wardcrazy01894/CampusPinShowdown/actions/workflows/deploy.yml)
 
-React · TypeScript · Vite · Leaflet &nbsp;·&nbsp; 349 towns &nbsp;·&nbsp; $0 hosting
+React · TypeScript · Vite · Leaflet &nbsp;·&nbsp; 356 towns &nbsp;·&nbsp; $0 hosting
 
 </div>
 
@@ -26,7 +26,7 @@ streak alive.
 |     |                                  |                                                                                                                                                                                            |
 | --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 🛰️  | **Satellite, or Earth at night** | Sentinel-2 satellite imagery with state outlines, no labels. One tap on the map switches to NASA's night lights — the city glow _is_ a hint — at the same zoom.                            |
-| 🎓  | **349 college towns**            | Hand-curated in three tiers (69 easy · 86 medium · 194 hard), lower 48 only for now. Flagships, HBCUs, service academies, D-III.                                                           |
+| 🎓  | **356 college towns**            | Hand-curated in three tiers (69 easy · 87 medium · 200 hard), lower 48 only for now. Flagships, HBCUs, service academies, D-III.                                                           |
 | ✨  | **About the school**             | After every guess: a fun fact, enrollment, mascot, conference and division, U.S. News rank and notable alumni, with a Wikipedia credit. Tap "About …" on any results row to read it again. |
 | 📈  | **Difficulty ramp**              | Each day is easy → easy → medium → medium → hard, never two towns from the same state, and no town comes back within two weeks.                                                            |
 | 💡  | **Hint mode**                    | Buy the region (3–6 neighbouring states) for −25 points on that round; hints show on the share card.                                                                                       |

@@ -2551,6 +2551,14 @@
     "difficulty": "medium"
   },
   {
+    "name": "Asheville",
+    "stateCode": "NC",
+    "schools": [
+      "University of North Carolina Asheville"
+    ],
+    "difficulty": "medium"
+  },
+  {
     "name": "Grambling",
     "stateCode": "LA",
     "schools": [
@@ -2857,6 +2865,56 @@
     "stateCode": "IL",
     "schools": [
       "Illinois Wesleyan University"
+    ],
+    "difficulty": "hard"
+  },
+  {
+    "name": "High Point",
+    "stateCode": "NC",
+    "schools": [
+      "High Point University"
+    ],
+    "difficulty": "hard"
+  },
+  {
+    "name": "Buies Creek",
+    "stateCode": "NC",
+    "schools": [
+      "Campbell University"
+    ],
+    "difficulty": "hard"
+  },
+  {
+    "name": "Pembroke",
+    "stateCode": "NC",
+    "schools": [
+      "University of North Carolina at Pembroke"
+    ],
+    "difficulty": "hard"
+  },
+  {
+    "name": "Salem",
+    "stateCode": "VA",
+    "schools": [
+      "Roanoke College"
+    ],
+    "difficulty": "hard"
+  },
+  {
+    "name": "Dubuque",
+    "stateCode": "IA",
+    "schools": [
+      "Loras College",
+      "University of Dubuque",
+      "Clarke University"
+    ],
+    "difficulty": "hard"
+  },
+  {
+    "name": "Aurora",
+    "stateCode": "IL",
+    "schools": [
+      "Aurora University"
     ],
     "difficulty": "hard"
   }
