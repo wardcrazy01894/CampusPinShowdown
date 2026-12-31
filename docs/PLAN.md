@@ -275,9 +275,9 @@ offline or a non-official game → the line and button are simply absent.
 - **Snapshot reads.** The public read is served from one stored row per
   (board, date) — `board_cache`, migration 0005; `boardSnapshot` /
   `boardView` in `worker/leaderboard-lib.mjs` — rebuilt from the scores at
-  most once every 60 s. It holds the top list and every player's best score,
+  most once every 10 minutes. It holds the top list and every player's best score,
   so the field size and the rank of any score come from it too. A rank or
-  total on screen can therefore be up to a minute old; a submit that belongs
+  total on screen can therefore be up to ten minutes old; a submit that belongs
   on the top list drops the snapshot, so a player who makes the list sees
   themselves at once. The client never lets the shown total fall below the
   one its own submit returned, or below its rank (`refreshStanding`). Why:

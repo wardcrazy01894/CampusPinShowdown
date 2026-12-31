@@ -428,8 +428,10 @@ function listPayload(listRes) {
   }
 }
 
-/** How long a stored board snapshot is served before it is rebuilt. */
-export const SNAPSHOT_TTL_MS = 60_000
+/** How long a stored board snapshot is served before it is rebuilt. Ten
+ *  minutes: a rebuild costs about 2.5 rows per player on the board, so at one
+ *  a minute the rebuilds alone could spend the daily D1 allowance. */
+export const SNAPSHOT_TTL_MS = 10 * 60_000
 
 /**
  * The day's board from the `board_cache` snapshot (migration 0005) — rebuilt
@@ -443,7 +445,7 @@ export const SNAPSHOT_TTL_MS = 60_000
  * The snapshot is the top list plus `bests` — every player's best score,
  * descending — so the field size and the rank of ANY score (boardView) come
  * from it too. It can therefore trail reality by up to the TTL: a rank or
- * total may be a minute old. A submit that should appear on the list drops
+ * total may be ten minutes old. A submit that should appear on the list drops
  * the snapshot (dropSnapshotIfListed), so that one is immediate.
  *
  * Two requests racing on an expired snapshot may both rebuild it — harmless.
@@ -479,6 +481,9 @@ export async function boardSnapshot(db, board, date, now, limit = TOP_LIMIT) {
     ...listPayload(listRes),
     bests: bestsRes.results.map((r) => Number(r.score)).sort((a, b) => b - a),
   }
+  // An empty day is not stored: it costs nothing to rebuild, and a public
+  // read for any date must not be able to mint rows.
+  if (snap.bests.length === 0) return snap
   // The lowest listed score once the list is full; -1 while there is room.
   const floor = snap.scores.length >= limit ? snap.scores.at(-1) : -1
   try {

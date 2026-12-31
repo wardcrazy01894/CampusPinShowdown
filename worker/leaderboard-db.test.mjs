@@ -13,6 +13,7 @@ import {
   pruneOldScores,
   pruneIfDue,
 } from './leaderboard-lib.mjs'
+import { PROGRESS_DAYS_SQL } from './accounts-lib.mjs'
 
 /**
  * SQL-level tests against a REAL SQLite with the REAL migrations, so the query
@@ -339,6 +340,33 @@ describe('boardSnapshot (one row per read instead of the whole day)', () => {
     await pruneOldScores(db, '2026-08-01')
     const left = db.prepare('SELECT date FROM board_cache').all().results
     expect(left.map((r) => r.date)).toEqual([DAY])
+  })
+})
+
+describe('reads that must not grow with the player count', () => {
+  it('an account’s recent days are found by key, not by walking every player’s rows', () => {
+    const plan = db
+      .prepare('EXPLAIN QUERY PLAN ' + PROGRESS_DAYS_SQL)
+      .bind(
+        'usa',
+        'acct:1',
+        '2026-10-27',
+        '2026-10-28',
+        '2026-10-29',
+        '2026-10-30',
+      )
+      .all()
+      .results.map((r) => r.detail)
+      .join('\n')
+    expect(plan).toContain('(board=? AND date=? AND client_id=?)')
+    expect(plan).not.toContain('idx_scores_rank')
+  })
+
+  it('an empty day is not written to the cache (a read must not mint rows)', async () => {
+    await boardSnapshot(db, 'usa', '2031-01-01', NOW)
+    expect(db.prepare('SELECT COUNT(*) AS n FROM board_cache').first().n).toBe(
+      0,
+    )
   })
 })
 

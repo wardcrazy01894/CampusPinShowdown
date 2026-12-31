@@ -475,22 +475,29 @@ function parseRounds(text) {
  * whatever the device's time zone) with their per-round detail. Best score
  * first within a day. Only ever the caller's own rows.
  */
+/**
+ * An account's rows for the four days of the submission window (?1 board,
+ * ?2 player key, ?3–?6 the days). `date IN (…)`, not `date >= …`: with a
+ * range SQLite walks idx_scores_rank over EVERY player's rows for those days
+ * to find one account's (~3,000 rows per signed-in app load at 800 players a
+ * day); with the four days spelled out it is four primary-key lookups.
+ * leaderboard-db.test.mjs pins the plan.
+ */
+export const PROGRESS_DAYS_SQL = `
+  SELECT date, lineup, score, rounds FROM scores
+  WHERE board = ?1 AND client_id = ?2 AND date IN (?3, ?4, ?5, ?6)
+  ORDER BY date, score DESC, lineup`
+
 export async function readProgress(db, board, accountId, now) {
   const key = accountKey(accountId)
-  const since = [...validDateKeys(now)].sort()[0]
+  const window = [...validDateKeys(now)].sort()
   const streak = db
     .prepare(
       `SELECT current, best, last_played_date AS last FROM streaks
        WHERE board = ?1 AND client_id = ?2`,
     )
     .bind(board, key)
-  const days = db
-    .prepare(
-      `SELECT date, lineup, score, rounds FROM scores
-       WHERE board = ?1 AND client_id = ?2 AND date >= ?3
-       ORDER BY date, score DESC, lineup`,
-    )
-    .bind(board, key, since)
+  const days = db.prepare(PROGRESS_DAYS_SQL).bind(board, key, ...window)
   const [st, sc] = await db.batch([streak, days])
   const s = st.results[0]
   return {
