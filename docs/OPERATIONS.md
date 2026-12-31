@@ -118,6 +118,51 @@ best-effort and logged — e.g. `leaderboard lazy prune failed: no such table:
 meta` — but nothing gets pruned). `wrangler d1 migrations apply` records what
 it has applied in `d1_migrations`, so only new files run.
 
+### D1 read budget
+
+D1 bills **rows read**, and the Workers Free plan allows **5,000,000 a day
+(resets 00:00 UTC) across the whole Cloudflare account** — every game's
+database shares it. Past the cap, D1 queries fail until the reset: here the
+board and standings vanish (the game itself still plays), and the other
+games' backends fail with it.
+
+On 2026-12-30 (~800 players) this worker read ~6M rows in 24 h, because every
+board read and every submit re-read the whole day's scores. Since then:
+
+- the board read comes from a **snapshot** row (`board_cache`, migration 0005) — one row per read. The snapshot is rebuilt at most once every ten
+  minutes per day (`SNAPSHOT_TTL_MS`), and when a submit makes the top 100;
+- the submit's standing query makes **one** pass over the day;
+- an account's `/me` read finds its rows by key;
+- tests pin the query plans (`worker/leaderboard-db.test.mjs`).
+
+What still grows with the day's player count (N players on the board):
+
+| What               | Rows read each time                                                             | When                                        |
+| ------------------ | ------------------------------------------------------------------------------- | ------------------------------------------- |
+| snapshot rebuild   | about 2.5 × N                                                                   | at most every 10 min, + each top-100 submit |
+| submit             | about N                                                                         | every finished game                         |
+| sign-in / register | the whole `scores` table, twice (`foldIntoAccount` has no index on `client_id`) | each sign-in                                |
+
+At 800 players a day that is roughly 0.3M rows for submits plus up to 0.3M
+for rebuilds — against 6M before. It still grows with the square of the
+player count, so a much bigger day needs the next step: build the standing
+from the snapshot on submit too, add an index on `scores(client_id)`, or take
+the Workers Paid plan ($5/month, 25 billion rows read a month).
+
+To see what is spending the budget:
+
+```bash
+npx wrangler d1 insights cps-leaderboard --timePeriod 1d --sort-type sum \
+  --sort-by reads --limit 12 --json -c worker/wrangler.toml
+```
+
+Look at `totalRowsRead` and `avgRowsRead` per query. A query whose average
+grows with the day's player count is the one to fix.
+
+**Deploying a change that needs a new table:** if the migration cannot run
+(for example the cap is already hit), do not deploy — the board read fails
+without `board_cache`.
+
 First-time setup (`wrangler d1 create cps-leaderboard` → paste the
 `database_id` into the toml → migrate → deploy → set the Variable above → re-run
 the deploy workflow) is in `worker/README.md`. `TURNSTILE_SECRET` is optional and

@@ -511,6 +511,24 @@ describe('refreshStanding', () => {
       ),
     ).toEqual({ rank: 289, total: 750, streak: { current: 3, best: 3 } })
   })
+  it('the field never shrinks and is never smaller than the rank', () => {
+    // The board read comes from a snapshot up to a minute old, so its total
+    // can trail the one the submit returned, or miss the viewer themselves.
+    expect(
+      refreshStanding(
+        { rank: 800, total: 803 },
+        { total: 799, scores: [500], rank: 801 },
+        10,
+      ),
+    ).toEqual({ rank: 801, total: 803 })
+    expect(
+      refreshStanding(
+        { rank: 1, total: 1 },
+        { total: 4, scores: [500], rank: 5 },
+        10,
+      ),
+    ).toEqual({ rank: 5, total: 5 })
+  })
   it('the server’s rank also wins inside the window', () => {
     expect(
       refreshStanding(

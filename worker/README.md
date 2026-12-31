@@ -54,6 +54,9 @@ Request/response shape:
   (`[lat, lng, points, hinted]` × 5, or `null` for a row with none) and
   `lineups[i]` the lineup hash it was played on — the board uses them to show
   a player's guesses.
+  The read is served from a stored snapshot (`board_cache`), rebuilt at most
+  once every ten minutes: `total` and `rank` can be up to ten minutes old. See
+  `docs/OPERATIONS.md` §D1 read budget.
 - **Accounts** (all `POST`, JSON; the last path segment is the route; a token
   never travels in a URL):
   - `/register { username, pass, name?, clientId? }` → `{ ok, token, username, name }`

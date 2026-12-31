@@ -4,10 +4,16 @@ import {
   upsertAndRank,
   topScores,
   TOP_SCORES_SQL,
+  boardSnapshot,
+  boardView,
+  dropSnapshotIfListed,
+  SNAPSHOT_TTL_MS,
+  STANDING_SQL,
   updateStreak,
   pruneOldScores,
   pruneIfDue,
 } from './leaderboard-lib.mjs'
+import { PROGRESS_DAYS_SQL } from './accounts-lib.mjs'
 
 /**
  * SQL-level tests against a REAL SQLite with the REAL migrations, so the query
@@ -233,6 +239,149 @@ describe('topScores board (deduped to per-device best)', () => {
       streaks: [0, 0, 0],
       total: 5,
     })
+  })
+})
+
+describe('boardSnapshot (one row per read instead of the whole day)', () => {
+  const T0 = NOW
+  const view = async (now, score) =>
+    boardView(await boardSnapshot(db, 'usa', DAY, now), score)
+
+  it('serves the same board as an exact read, with the rank of a score', async () => {
+    await submit('device-A', 400, 'aaaa')
+    await submit('device-A', 350, 'bbbb') // one competitor
+    await submit('device-B', 380, 'aaaa')
+    await submit('device-C', 300, 'aaaa')
+    expect(await view(T0)).toEqual(await topScores(db, 'usa', DAY))
+    expect(await view(T0, 300)).toEqual(
+      await topScores(db, 'usa', DAY, 100, 300),
+    )
+    expect((await view(T0, 390)).rank).toBe(2)
+    expect((await view(T0, 0)).rank).toBe(4)
+    expect('rank' in (await view(T0))).toBe(false)
+  })
+
+  it('is reused within the TTL and rebuilt after it', async () => {
+    await submit('device-A', 400, 'aaaa')
+    expect((await view(T0)).total).toBe(1)
+    await submit('device-B', 300, 'aaaa')
+    // Still the stored snapshot: no re-read of the day's scores.
+    expect((await view(T0 + SNAPSHOT_TTL_MS - 1)).total).toBe(1)
+    expect((await view(T0 + SNAPSHOT_TTL_MS)).total).toBe(2)
+  })
+
+  it('a fresh snapshot is ONE row read: nothing but the cache row is queried', async () => {
+    await submit('device-A', 400, 'aaaa')
+    await boardSnapshot(db, 'usa', DAY, T0)
+    const seen = []
+    const spy = {
+      prepare: (sql) => {
+        seen.push(sql)
+        return db.prepare(sql)
+      },
+      batch: (stmts) => db.batch(stmts),
+    }
+    await boardSnapshot(spy, 'usa', DAY, T0 + 1)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatch(/FROM board_cache/)
+  })
+
+  it('days and an empty day are independent', async () => {
+    await submit('device-A', 400, 'aaaa')
+    expect((await view(T0)).total).toBe(1)
+    const empty = boardView(
+      await boardSnapshot(db, 'usa', '2026-10-30', T0),
+      250,
+    )
+    expect(empty).toMatchObject({ total: 0, scores: [], rank: 1 })
+  })
+
+  it('an unreadable stored snapshot is rebuilt, not served', async () => {
+    await submit('device-A', 400, 'aaaa')
+    await db
+      .prepare(
+        `INSERT INTO board_cache (board, date, updated_at, floor, payload)
+         VALUES ('usa', ?1, ?2, -1, 'not json')`,
+      )
+      .bind(DAY, T0)
+      .run()
+    expect((await view(T0 + 1)).scores).toEqual([400])
+  })
+
+  describe('dropSnapshotIfListed (a player who makes the list sees it at once)', () => {
+    it('while the list is not full, any submit drops the snapshot', async () => {
+      await submit('device-A', 400, 'aaaa')
+      await boardSnapshot(db, 'usa', DAY, T0)
+      await submit('device-B', 10, 'aaaa')
+      await dropSnapshotIfListed(db, 'usa', DAY, 10)
+      expect((await view(T0 + 1)).scores).toEqual([400, 10])
+    })
+
+    it('with a full list, only a score that beats its lowest entry does', async () => {
+      await submit('device-A', 400, 'aaaa')
+      await submit('device-B', 300, 'aaaa')
+      const full = async (now) =>
+        boardView(await boardSnapshot(db, 'usa', DAY, now, 2)).scores
+      expect(await full(T0)).toEqual([400, 300])
+      await submit('device-C', 300, 'aaaa') // ties the floor: listed after B
+      await dropSnapshotIfListed(db, 'usa', DAY, 300)
+      expect(await full(T0 + 1)).toEqual([400, 300]) // snapshot kept
+      await submit('device-D', 350, 'aaaa')
+      await dropSnapshotIfListed(db, 'usa', DAY, 350)
+      expect(await full(T0 + 2)).toEqual([400, 350])
+    })
+  })
+
+  it('the retention prune removes old snapshots with their scores', async () => {
+    await submit('device-A', 400, 'aaaa', '2026-07-01')
+    await boardSnapshot(db, 'usa', '2026-07-01', T0)
+    await submit('device-A', 400, 'aaaa')
+    await boardSnapshot(db, 'usa', DAY, T0)
+    await pruneOldScores(db, '2026-08-01')
+    const left = db.prepare('SELECT date FROM board_cache').all().results
+    expect(left.map((r) => r.date)).toEqual([DAY])
+  })
+})
+
+describe('reads that must not grow with the player count', () => {
+  it('an account’s recent days are found by key, not by walking every player’s rows', () => {
+    const plan = db
+      .prepare('EXPLAIN QUERY PLAN ' + PROGRESS_DAYS_SQL)
+      .bind(
+        'usa',
+        'acct:1',
+        '2026-10-27',
+        '2026-10-28',
+        '2026-10-29',
+        '2026-10-30',
+      )
+      .all()
+      .results.map((r) => r.detail)
+      .join('\n')
+    expect(plan).toContain('(board=? AND date=? AND client_id=?)')
+    expect(plan).not.toContain('idx_scores_rank')
+  })
+
+  it('an empty day is not written to the cache (a read must not mint rows)', async () => {
+    await boardSnapshot(db, 'usa', '2031-01-01', NOW)
+    expect(db.prepare('SELECT COUNT(*) AS n FROM board_cache').first().n).toBe(
+      0,
+    )
+  })
+})
+
+describe('the submit standing query reads the day once', () => {
+  it('finds the player’s own best by key and makes a single pass', () => {
+    const plan = db
+      .prepare('EXPLAIN QUERY PLAN ' + STANDING_SQL)
+      .bind('usa', DAY, 'device-A')
+      .all()
+      .results.map((r) => r.detail)
+    expect(plan.filter((d) => d.includes('(board=? AND date=?)'))).toHaveLength(
+      1,
+    ) // exactly one walk over the day's rows
+    expect(plan.join('\n')).toContain('(board=? AND date=? AND client_id=?)')
+    expect(plan.join('\n')).not.toContain('idx_scores_rank')
   })
 })
 
