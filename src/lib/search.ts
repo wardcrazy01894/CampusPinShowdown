@@ -19,6 +19,22 @@ const normalize = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 
+/**
+ * The form names and queries are COMPARED in: normalized, with two spellings
+ * players actually type smoothed over (issue #69 — a player asked for
+ * "University of North Carolina at Wilmington" while the game had it without
+ * the "at"):
+ *   - the whole word "at" is dropped from both sides, so it is optional;
+ *   - the whole word "unc" reads as "university of north carolina".
+ * Whole words only: "seattle" keeps its "at".
+ */
+const matchKey = (s: string) =>
+  normalize(s)
+    .split(' ')
+    .filter((w) => w !== 'at')
+    .map((w) => (w === 'unc' ? 'university of north carolina' : w))
+    .join(' ')
+
 /** Every distinct school in the dataset (first spelling wins). */
 function allSchools(towns: Town[]): Map<string, string> {
   const byKey = new Map<string, string>()
@@ -38,14 +54,14 @@ export function schoolCount(towns: Town[]): number {
 /**
  * Every school whose name contains the query, ranked: names that START with
  * it first, then by how early the match occurs, then alphabetically. Returns
- * [] for <2-char queries. Not capped — the caller decides how many to show.
+ * [] for <2-char queries. "at" and "UNC" are read loosely (matchKey). Not capped — the caller decides how many to show.
  */
 export function searchSchools(towns: Town[], query: string): string[] {
-  const q = normalize(query)
+  const q = matchKey(query)
   if (q.length < 2) return []
   const hits: Array<{ school: string; idx: number }> = []
-  for (const [key, school] of allSchools(towns)) {
-    const idx = key.indexOf(q)
+  for (const school of allSchools(towns).values()) {
+    const idx = matchKey(school).indexOf(q)
     if (idx !== -1) hits.push({ school, idx })
   }
   hits.sort((a, b) => a.idx - b.idx || a.school.localeCompare(b.school))

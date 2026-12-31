@@ -86,3 +86,45 @@ describe('schoolCount', () => {
     expect(schoolCount(data)).toBe(8)
   })
 })
+
+describe('searchSchools — spelling a player might type (issue #69)', () => {
+  const nc = [
+    town('Wilmington', 'NC', 'North Carolina', [
+      'University of North Carolina Wilmington',
+    ]),
+    town('Pembroke', 'NC', 'North Carolina', [
+      'University of North Carolina at Pembroke',
+    ]),
+    town('Seattle', 'WA', 'Washington', ['Seattle University']),
+  ]
+
+  it('"at" is optional either way round', () => {
+    // The official name has no "at"; the player typed one.
+    expect(
+      searchSchools(nc, 'University of North Carolina at Wilmington'),
+    ).toEqual(['University of North Carolina Wilmington'])
+    // The official name has "at"; the player left it out.
+    expect(searchSchools(nc, 'north carolina pembroke')).toEqual([
+      'University of North Carolina at Pembroke',
+    ])
+    expect(searchSchools(nc, 'carolina at pem')).toEqual([
+      'University of North Carolina at Pembroke',
+    ])
+  })
+
+  it('"UNC" stands for University of North Carolina', () => {
+    expect(searchSchools(nc, 'UNC Wilmington')).toEqual([
+      'University of North Carolina Wilmington',
+    ])
+    expect(searchSchools(nc, 'unc')).toEqual([
+      'University of North Carolina at Pembroke',
+      'University of North Carolina Wilmington',
+    ])
+  })
+
+  it('only whole words are touched: "at" inside a word still matches', () => {
+    expect(searchSchools(nc, 'seat')).toEqual(['Seattle University'])
+    expect(searchSchools(nc, 'at')).toEqual([]) // nothing left to search for
+    expect(searchSchools(nc, 'bunch')).toEqual([])
+  })
+})

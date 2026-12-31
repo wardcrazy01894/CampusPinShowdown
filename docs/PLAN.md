@@ -66,8 +66,11 @@ link, and a 🔎 icon on the slim phone header during play. It matches on
 **school names only** and lists school names only: the town and state are the
 answer to a round, so they are never matched on (typing "Ann Arbor" finds
 nothing) and never shown. (It used to list "Ann Arbor, MI · University of
-Michigan" and was therefore hidden until the day was finished.) A miss offers
-"+ Request to add it".
+Michigan" and was therefore hidden until the day was finished.) Two spellings
+are read loosely so a school that is in the game is not reported missing: the
+word "at" is optional ("…North Carolina at Wilmington" finds "…North Carolina
+Wilmington", and the reverse), and "UNC" reads as "University of North
+Carolina". A miss offers "+ Request to add it".
 
 **The brand is the way home.** There are no routes: "home" is today's game —
 the round in play, or the results once the day is done — and every other
