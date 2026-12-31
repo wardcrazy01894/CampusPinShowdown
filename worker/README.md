@@ -43,13 +43,17 @@ Request/response shape:
   own local streak `{ current, best, last }`; a plausible one is merged into
   the server's row, so a day whose submit never arrived cannot leave the
   server's streak (the one the board shows) behind the player's.
-- **View:** `GET ?board=usa&date=[&score=]` → `{ ok, total, scores[], names[], streaks[], rank? }`
+- **View:** `GET ?board=usa&date=[&score=]` → `{ ok, total, scores[], names[], streaks[], rounds[], lineups[], rank? }`
   — the day's top 100 best-per-player scores (desc); `names[i]` is the display
   name of a signed-in player, `''` otherwise; `streaks[i]` is that player's
   current streak when `date` is the latest day they played, else `0`. With
   `score` (an integer 0–500), `rank` is where that score stands in the whole
   field right now (players whose best beats it, + 1) — how a player below the
   top 100 gets a current rank. A junk `score` is ignored, not an error.
+  `rounds[i]` is what that player pinned on their best completion
+  (`[lat, lng, points, hinted]` × 5, or `null` for a row with none) and
+  `lineups[i]` the lineup hash it was played on — the board uses them to show
+  a player's guesses.
 - **Accounts** (all `POST`, JSON; the last path segment is the route; a token
   never travels in a URL):
   - `/register { username, pass, name?, clientId? }` → `{ ok, token, username, name }`

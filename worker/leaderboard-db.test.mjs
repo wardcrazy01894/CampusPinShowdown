@@ -3,6 +3,7 @@ import { freshDb } from './d1-test-helper.mjs'
 import {
   upsertAndRank,
   topScores,
+  TOP_SCORES_SQL,
   updateStreak,
   pruneOldScores,
   pruneIfDue,
@@ -95,6 +96,95 @@ describe('topScores rank of a score (fresh standing below the top-N window)', ()
   })
 })
 
+describe('topScores guesses (what each player pinned)', () => {
+  const R = (pts) => JSON.stringify(pts.map((p, i) => [40 + i, -90 - i, p, 0]))
+  const submitR = (clientId, score, lineup, rounds) =>
+    upsertAndRank(
+      db,
+      { board: 'usa', date: DAY, clientId, score, lineup, rounds },
+      NOW,
+    )
+
+  it('carries the rounds and lineup of each player’s BEST row, paired with its score', async () => {
+    const best = R([100, 100, 100, 50, 50])
+    await submitR('device-A', 350, 'bbbb', R([100, 100, 50, 50, 50])) // lower replay
+    await submitR('device-A', 400, 'aaaa', best)
+    await submitR('device-B', 300, 'aaaa', null) // predates stored rounds
+    const b = await topScores(db, 'usa', DAY)
+    expect(b.scores).toEqual([400, 300])
+    expect(b.lineups).toEqual(['aaaa', 'aaaa'])
+    expect(b.rounds).toEqual([JSON.parse(best), null])
+  })
+
+  it('a best row with no rounds stays empty even if a lower replay has some', async () => {
+    await submitR('device-A', 400, 'aaaa', null)
+    await submitR('device-A', 350, 'bbbb', R([100, 100, 50, 50, 50]))
+    const b = await topScores(db, 'usa', DAY)
+    expect([b.scores, b.lineups, b.rounds]).toEqual([[400], ['aaaa'], [null]])
+  })
+
+  it('two lineups tied on score: the lineup and the rounds come from one row', async () => {
+    const first = R([100, 100, 100, 50, 50])
+    await upsertAndRank(
+      db,
+      {
+        board: 'usa',
+        date: DAY,
+        clientId: 'device-A',
+        score: 400,
+        lineup: 'bbbb',
+        rounds: first,
+      },
+      NOW,
+    )
+    await upsertAndRank(
+      db,
+      {
+        board: 'usa',
+        date: DAY,
+        clientId: 'device-A',
+        score: 400,
+        lineup: 'aaaa',
+        rounds: R([50, 50, 100, 100, 100]),
+      },
+      NOW + 1,
+    )
+    const b = await topScores(db, 'usa', DAY)
+    expect([b.lineups, b.rounds]).toEqual([['bbbb'], [JSON.parse(first)]]) // earlier wins
+  })
+
+  it('the read looks every per-player value up BY KEY (D1 bills rows read)', () => {
+    const plan = db
+      .prepare('EXPLAIN QUERY PLAN ' + TOP_SCORES_SQL)
+      .bind('usa', DAY, 100)
+      .all()
+      .results.map((r) => r.detail)
+    // One pass over the day's rows to group them…
+    expect(plan).toContain(
+      'SEARCH s USING INDEX sqlite_autoindex_scores_1 (board=? AND date=?)',
+    )
+    // …then keyed lookups only. In particular the best-row lookup must use
+    // the primary key down to client_id, NOT idx_scores_rank (which walks
+    // the whole day's scores once per player).
+    expect(plan).toContain(
+      'SEARCH b USING INDEX sqlite_autoindex_scores_1 (board=? AND date=? AND client_id=?)',
+    )
+    expect(plan).toContain('SEARCH a USING INTEGER PRIMARY KEY (rowid=?)')
+    expect(plan).toContain(
+      'SEARCH st USING INDEX sqlite_autoindex_streaks_1 (board=? AND client_id=?)',
+    )
+    // The only SCAN is over `top` itself (at most the row limit).
+    expect(plan.filter((d) => d.startsWith('SCAN'))).toEqual(['SCAN t'])
+    expect(plan.join('\n')).not.toContain('idx_scores_rank')
+  })
+
+  it('a stored value that is not a list of rounds comes back as null', async () => {
+    await submitR('device-A', 400, 'aaaa', '{"oops":1}')
+    await submitR('device-B', 300, 'aaaa', 'not json')
+    expect((await topScores(db, 'usa', DAY)).rounds).toEqual([null, null])
+  })
+})
+
 describe('topScores board (deduped to per-device best)', () => {
   it('shows one row per device — the best — and a device-count total', async () => {
     await submit('device-A', 400, 'aaaa')
@@ -104,6 +194,8 @@ describe('topScores board (deduped to per-device best)', () => {
       scores: [400, 300],
       names: ['', ''],
       streaks: [0, 0],
+      lineups: ['aaaa', 'aaaa'],
+      rounds: [null, null],
       total: 2,
     })
   })
@@ -125,7 +217,7 @@ describe('topScores board (deduped to per-device best)', () => {
     await submit('device-D', 100, 'aaaa')
     // A replay row must not duplicate or change the player's streak.
     await submit('device-A', 350, 'bbbb')
-    expect(await topScores(db, 'usa', DAY)).toEqual({
+    expect(await topScores(db, 'usa', DAY)).toMatchObject({
       scores: [400, 300, 200, 100],
       names: ['', '', '', ''],
       streaks: [2, 1, 0, 0],
@@ -135,7 +227,7 @@ describe('topScores board (deduped to per-device best)', () => {
 
   it('caps the returned rows at the limit but totals the whole field', async () => {
     for (let i = 0; i < 5; i++) await submit(`device-${i}`, 100 + i, 'aaaa')
-    expect(await topScores(db, 'usa', DAY, 3)).toEqual({
+    expect(await topScores(db, 'usa', DAY, 3)).toMatchObject({
       scores: [104, 103, 102],
       names: ['', '', ''],
       streaks: [0, 0, 0],

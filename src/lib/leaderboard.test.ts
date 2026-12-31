@@ -211,7 +211,7 @@ describe('fetchLeaderboard', () => {
     )
     // A worker from before accounts sends no names: every row is anonymous.
     // One from before board streaks sends none either: every streak is 0.
-    expect(await fetchLeaderboard('2026-10-29')).toEqual({
+    expect(await fetchLeaderboard('2026-10-29')).toMatchObject({
       total: 9,
       scores: [500, 480],
       names: ['', ''],
@@ -256,6 +256,65 @@ describe('fetchLeaderboard rank', () => {
   })
 })
 
+describe('guesses on the board', () => {
+  const pins = [
+    [40, -90, 100, 0],
+    [41, -91, 100, 0],
+    [42, -92, 100, 0],
+    [43, -93, 50, 1],
+    [44, -94, 50, 0],
+  ]
+  it('fetchLeaderboard keeps rounds and lineup paired with their score', async () => {
+    vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example/')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          total: 3,
+          scores: [400, 'junk', 300],
+          rounds: [pins, pins, 'nope'],
+          lineups: ['aaaa', 'dropped', 7],
+        }),
+      })),
+    )
+    const d = await fetchLeaderboard('2026-10-29')
+    expect(d?.scores).toEqual([400, 300])
+    expect(d?.rounds).toEqual([pins, null])
+    expect(d?.lineups).toEqual(['aaaa', ''])
+  })
+
+  it('a worker that predates guesses gives every row none', async () => {
+    vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example/')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ total: 2, scores: [400, 300] }),
+      })),
+    )
+    const d = await fetchLeaderboard('2026-10-29')
+    expect(d?.rounds).toEqual([null, null])
+    expect(d?.lineups).toEqual(['', ''])
+  })
+
+  it('buildLeaderboardRows carries each row’s rounds and lineup through the sort', () => {
+    const rows = buildLeaderboardRows([300, 400], [], [], '', [], {
+      rounds: [null, pins as never],
+      lineups: ['bbbb', 'aaaa'],
+    })
+    expect(rows.map((r) => [r.score, r.lineup, r.rounds])).toEqual([
+      [400, 'aaaa', pins],
+      [300, 'bbbb', null],
+    ])
+    // Omitted → none.
+    expect(buildLeaderboardRows([300])[0]).toMatchObject({
+      rounds: null,
+      lineup: '',
+    })
+  })
+})
+
 describe('fetchLeaderboard names', () => {
   it('keeps each display name paired with its score', async () => {
     vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example/')
@@ -271,7 +330,7 @@ describe('fetchLeaderboard names', () => {
         }),
       })),
     )
-    expect(await fetchLeaderboard('2026-10-29')).toEqual({
+    expect(await fetchLeaderboard('2026-10-29')).toMatchObject({
       total: 3,
       scores: [500, 480],
       names: ['Spicy Al', ''],
@@ -370,7 +429,7 @@ describe('mergeStreak', () => {
 
 describe('buildLeaderboardRows', () => {
   it('ranks highest-first with ties sharing a rank and flags the viewer once', () => {
-    expect(buildLeaderboardRows([420, 480, 480, 300])).toEqual([
+    expect(buildLeaderboardRows([420, 480, 480, 300])).toMatchObject([
       { rank: 1, score: 480, name: '', streak: 0, you: false },
       { rank: 1, score: 480, name: '', streak: 0, you: false },
       { rank: 3, score: 420, name: '', streak: 0, you: false },
@@ -389,7 +448,7 @@ describe('buildLeaderboardRows with names', () => {
   it('carries each name on its row, in rank order', () => {
     expect(
       buildLeaderboardRows([420, 480], [], ['Late Larry', 'Spicy Al']),
-    ).toEqual([
+    ).toMatchObject([
       { rank: 1, score: 480, name: 'Spicy Al', streak: 0, you: false },
       { rank: 2, score: 420, name: 'Late Larry', streak: 0, you: false },
     ])

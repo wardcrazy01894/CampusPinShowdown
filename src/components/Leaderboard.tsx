@@ -1,13 +1,22 @@
 /**
  * Leaderboard — the day's top scores. A signed-in player's row carries their
  * display name; an anonymous one shows the rank and score only (the server
- * never returns ids). A current streak of 2+ days shows as 🔥N. We rank them (ties share a rank) and highlight the
- * viewer's own score; if they placed outside the shown top-N their standing is
- * shown as a separate line. Read-only and best-effort: a load failure shows a
- * friendly empty state, never an error that blocks the results screen.
+ * never returns ids). A current streak of 2+ days shows as 🔥N. We rank them
+ * (ties share a rank) and highlight the viewer's own score; if they placed
+ * outside the shown top-N their standing is shown as a separate line.
+ *
+ * GUESSES: a row opens to show what that player pinned — the day's recap map
+ * with THEIR guesses, and each round's distance and points — when the server
+ * sent their rounds and they were played on the same towns the viewer has
+ * (same lineup hash; `towns` given). One row is open at a time. The board is
+ * only reachable from the results screen, so the day's answers are already
+ * known to whoever is looking.
+ *
+ * Read-only and best-effort: a load failure shows a friendly empty state,
+ * never an error that blocks the results screen.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_ROUND_SCORE } from '../lib/scoring'
 import { ROUNDS_PER_DAY, puzzleNumber } from '../lib/daily'
 import {
@@ -19,6 +28,11 @@ import {
   type Standing,
 } from '../lib/leaderboard'
 import { loadAccount } from '../lib/account'
+import { resultsFromRounds } from '../lib/sync'
+import { formatDistance, scoreEmoji } from '../lib/scoring'
+import { RecapMap } from './RecapMap'
+import { DEFAULT_BASEMAP, type Basemap } from '../lib/basemap'
+import type { RoundResult, Town } from '../types'
 
 export interface LeaderboardProps {
   dateKey: string
@@ -27,6 +41,14 @@ export interface LeaderboardProps {
   /** The viewer's standing, for the "you placed Xth" line when off the list. */
   yourStanding?: Standing | null
   onClose: () => void
+  /** The viewer's own lineup for this day, in play order, with its hash
+   *  (progress.ts:lineupHash) and the map's play bounds. Given → rows whose
+   *  rounds were played on that lineup can be opened. */
+  towns?: Town[]
+  lineup?: string
+  bounds?: [[number, number], [number, number]]
+  /** Imagery for the guesses map; defaults to DEFAULT_BASEMAP. */
+  basemap?: Basemap
 }
 
 type LoadState =
@@ -44,8 +66,21 @@ export function Leaderboard({
   yourScore,
   yourStanding,
   onClose,
+  towns,
+  lineup,
+  bounds,
+  basemap = DEFAULT_BASEMAP,
 }: LeaderboardProps) {
   const [state, setState] = useState<LoadState>({ phase: 'loading' })
+  // Index of the row whose guesses are open (one at a time), or null.
+  const [open, setOpen] = useState<number | null>(null)
+  /** Whether that row's pins can be shown over the viewer's towns. */
+  const canOpen = (r: LeaderboardRow): boolean =>
+    !!towns &&
+    !!bounds &&
+    !!lineup &&
+    r.lineup === lineup &&
+    resultsFromRounds(towns, r.rounds) !== null
   const maxTotal = ROUNDS_PER_DAY * MAX_ROUND_SCORE
 
   useEffect(() => {
@@ -71,6 +106,7 @@ export function Leaderboard({
           // Signed in: among tied scores, the row with our own name is ours.
           loadAccount()?.name,
           data.streaks,
+          data,
         ),
         total: data.total,
         you,
@@ -119,12 +155,11 @@ export function Leaderboard({
       {state.phase === 'ready' && (
         <>
           <ol className="board__rows">
-            {state.rows.map((r, i) => (
-              <li
-                key={i}
-                className={r.you ? 'board__row board__row--you' : 'board__row'}
-              >
-                <span className="board__who">
+            {state.rows.map((r, i) => {
+              const openable = canOpen(r)
+              const isOpen = openable && open === i
+              const who = (
+                <>
                   {medal(r.rank)} {ordinal(r.rank)}
                   {r.name && <span> · {r.name}</span>}
                   {/* A first day is not a streak yet: shown from 2 up. */}
@@ -138,15 +173,57 @@ export function Leaderboard({
                     </span>
                   )}
                   {r.you && <span className="board__you"> · you</span>}
-                </span>
+                </>
+              )
+              const score = (
                 <span className="board__score">
                   {r.score.toLocaleString('en-US')}{' '}
                   <span className="board__max">
                     / {maxTotal.toLocaleString('en-US')}
                   </span>
                 </span>
-              </li>
-            ))}
+              )
+              const rowClass = r.you
+                ? 'board__row board__row--you'
+                : 'board__row'
+              return (
+                <li key={i} className="board__item">
+                  {openable ? (
+                    // The WHOLE row is the button (a finger-sized target),
+                    // not just the name.
+                    <button
+                      type="button"
+                      className={`${rowClass} board__open`}
+                      aria-expanded={isOpen}
+                      title="See guesses"
+                      onClick={() => setOpen(isOpen ? null : i)}
+                    >
+                      <span className="board__who">
+                        {who}
+                        <span className="board__caret" aria-hidden="true">
+                          {isOpen ? ' ▴' : ' ▾'}
+                        </span>
+                      </span>
+                      {score}
+                    </button>
+                  ) : (
+                    <div className={rowClass}>
+                      <span className="board__who">{who}</span>
+                      {score}
+                    </div>
+                  )}
+                  {isOpen && towns && bounds && (
+                    <Guesses
+                      dateKey={dateKey}
+                      bounds={bounds}
+                      basemap={basemap}
+                      towns={towns}
+                      rounds={r.rounds}
+                    />
+                  )}
+                </li>
+              )
+            })}
           </ol>
           {state.total > state.rows.length && (
             <p className="board__more">
@@ -165,6 +242,56 @@ export function Leaderboard({
         </>
       )}
     </section>
+  )
+}
+
+/** One player's day: their pins on the recap map, then round by round. */
+function Guesses({
+  dateKey,
+  bounds,
+  basemap,
+  towns,
+  rounds,
+}: {
+  dateKey: string
+  bounds: [[number, number], [number, number]]
+  basemap: Basemap
+  towns: Town[]
+  rounds: LeaderboardRow['rounds']
+}) {
+  // Memoised: RecapMap redraws and re-fits whenever `results` changes
+  // identity, which would snap a map the player has zoomed back to the whole
+  // day on any re-render of the screen above.
+  const results = useMemo<RoundResult[]>(
+    () => resultsFromRounds(towns, rounds) ?? [],
+    [towns, rounds],
+  )
+  // Opening a row lower down closes the one above it, which shifts the page:
+  // keep the newly opened panel in view (jsdom has no scrollIntoView).
+  const ref = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
+  return (
+    <div className="board__guesses" ref={ref}>
+      <div className="map-wrap">
+        <RecapMap bounds={bounds} results={results} basemap={basemap} />
+      </div>
+      <ol className="board__guess-list">
+        {results.map((r, i) => (
+          <li key={i} className="board__guess">
+            <span>
+              {scoreEmoji(r.score, dateKey)} {r.town.name}, {r.town.stateCode}
+              {r.hinted && ' · 💡 hint'}
+            </span>
+            <span className="board__guess-pts">
+              {formatDistance(r.distanceMeters)} ·{' '}
+              {r.score.toLocaleString('en-US')} pts
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 

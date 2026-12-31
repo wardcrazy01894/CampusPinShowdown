@@ -12,7 +12,8 @@
  *
  * Routes (the LAST path segment decides, so a route prefix is fine):
  *   GET  ?board=&date=[&score=]               → { total, scores[], names[],
- *                                               streaks[], rank? } (`rank` =
+ *                                               streaks[], rounds[],
+ *                                               lineups[], rank? } (`rank` =
  *                                               where `score` stands today)
  *   POST (any other path) { board, date, score, clientId, lineup, rounds?,
  *                           token? }          → { rank, total, streak? }
