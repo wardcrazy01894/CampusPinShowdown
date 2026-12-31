@@ -1,9 +1,10 @@
 /**
  * SchoolSearch — "is my school in the game?" Type a school, see whether it is
  * in the dataset. A miss offers to request it — via the in-app report form
- * when `onRequest` is given, else a prefilled GitHub issue. With `onRequest`
- * each match also has a "wrong?" button that opens the same form prefilled
- * with a correction for that school.
+ * when `onRequest` is given, else a prefilled GitHub issue. A match opens a
+ * PREVIEW of the school (SchoolCard in its spoiler-free form: stats and
+ * alumni names, nothing that can name the town or state); with `onRequest` the preview ends
+ * with "Something wrong? Suggest a fix".
  *
  * It shows SCHOOL NAMES only — never a town or a state, which are the answer
  * to a round (lib/search.ts) — so App offers it on every screen, not just
@@ -13,11 +14,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { Town } from '../types'
 import { searchSchools, schoolCount } from '../lib/search'
-import {
-  addTownRequestMessage,
-  bugReportUrl,
-  factCheckMessage,
-} from '../lib/report'
+import { SchoolCard } from './SchoolCard'
+import { addTownRequestMessage, bugReportUrl } from '../lib/report'
 
 /** Matches listed before "…and N more". */
 const SHOWN = 12
@@ -30,11 +28,13 @@ export function SchoolSearch({
   towns: Town[]
   onClose: () => void
   /** Open the in-app report form prefilled — an "add this school" request
-   *  on a miss, a correction on a match. Without it the request is a
-   *  prefilled GitHub issue link and matches have no correction button. */
+   *  on a miss, a correction from a match's preview. Without it the request
+   *  is a prefilled GitHub issue link and previews have no correction button. */
   onRequest?: (message: string) => void
 }) {
   const [query, setQuery] = useState('')
+  // The match whose preview is open (one at a time); a new search closes it.
+  const [open, setOpen] = useState<string | null>(null)
   // Escape closes the overlay (it has no backdrop to click).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -65,7 +65,10 @@ export function SchoolSearch({
       <input
         autoFocus
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          setOpen(null)
+        }}
         placeholder="e.g. Purdue"
         aria-label="Search schools"
         style={{
@@ -87,17 +90,29 @@ export function SchoolSearch({
             <p style={{ color: '#2ecc71', fontWeight: 700 }}>✓ In the game:</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
               {matches.slice(0, SHOWN).map((school) => (
-                <li key={school} style={matchRow}>
-                  <span>{school}</span>
-                  {onRequest && (
-                    <button
-                      type="button"
-                      aria-label={`Report a mistake about ${school}`}
-                      onClick={() => onRequest(factCheckMessage(school))}
-                      style={wrongButton}
-                    >
-                      wrong?
-                    </button>
+                <li key={school} style={matchItem}>
+                  <button
+                    type="button"
+                    aria-expanded={open === school}
+                    onClick={() => setOpen(open === school ? null : school)}
+                    style={matchRow}
+                  >
+                    <span>{school}</span>
+                    <span style={previewHint}>
+                      preview{' '}
+                      <span aria-hidden="true">
+                        {open === school ? '▴' : '▾'}
+                      </span>
+                    </span>
+                  </button>
+                  {open === school && (
+                    <div style={previewBox}>
+                      <SchoolCard
+                        school={school}
+                        preview
+                        onSuggest={onRequest}
+                      />
+                    </div>
                   )}
                 </li>
               ))}
@@ -163,27 +178,34 @@ const requestLink: CSSProperties = {
   marginBottom: 8,
 }
 
-const matchRow: CSSProperties = {
-  padding: '8px 10px',
+const matchItem: CSSProperties = {
   background: '#11202e',
   border: '1px solid #1d2b3a',
   borderRadius: 8,
   marginBottom: 6,
+}
+
+const matchRow: CSSProperties = {
+  width: '100%',
+  padding: '8px 10px',
+  background: 'transparent',
+  border: 'none',
+  color: 'inherit',
+  font: 'inherit',
+  textAlign: 'left',
+  cursor: 'pointer',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: 10,
 }
 
-const wrongButton: CSSProperties = {
+const previewHint: CSSProperties = {
   flex: 'none',
-  background: 'transparent',
-  border: 'none',
   color: '#7fb2ff',
-  cursor: 'pointer',
-  // Finger-sized without making the row taller.
-  padding: '8px 6px',
-  margin: '-8px -6px',
-  font: 'inherit',
   fontSize: 13,
+}
+
+const previewBox: CSSProperties = {
+  padding: '0 10px 8px',
 }

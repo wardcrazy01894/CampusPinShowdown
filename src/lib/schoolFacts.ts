@@ -1,7 +1,9 @@
 /**
- * School facts for the post-guess card: loading public/schools.json (once,
- * lazily — the first reveal of the day triggers it) and turning a row into
- * the short lines the card shows. Pure except for loadSchoolFacts; unit-tested
+ * School facts for the school card: loading public/schools.json (once,
+ * lazily — the first reveal of the day, or the first preview opened in the
+ * school search, triggers it) and turning a row into the short lines the card
+ * shows. The search preview runs mid-round, so it uses the spoiler-free
+ * forms (`factChips(…, { preview: true })`, `previewAlumni`). Pure except for loadSchoolFacts; unit-tested
  * in schoolFacts.test.ts. The data contract is types.ts:SchoolFacts and the
  * pipeline is scripts/build-schools.mjs (docs/DATA.md §School facts).
  *
@@ -120,8 +122,23 @@ export interface FactChip {
 /**
  * The stat lines of the card, in a fixed order, skipping anything unknown:
  * type + founding year, enrollment, athletics, mascot, U.S. News rank.
+ *
+ * `preview` (the school search, which can be opened mid-round): athletics
+ * keeps only the division. A nickname ("Texans") or a conference ("Sunshine
+ * State", "Empire 8") can name the state, and any conference is a regional
+ * clue the paid hint charges for. Guarded over the real data in
+ * schoolsFile.test.ts.
  */
-export function factChips(f: SchoolFacts, edition: number): FactChip[] {
+export function factChips(
+  f: SchoolFacts,
+  edition: number,
+  opts: { preview?: boolean } = {},
+): FactChip[] {
+  const athletics = opts.preview
+    ? f.division
+      ? shortDivision(f.division)
+      : ''
+    : formatAthletics(f)
   const founded = f.founded !== undefined ? `founded ${f.founded}` : ''
   const identity = f.type
     ? [f.type, founded].filter(Boolean).join(' · ')
@@ -129,12 +146,22 @@ export function factChips(f: SchoolFacts, edition: number): FactChip[] {
   const chips: FactChip[] = [
     { icon: '🏛️', text: identity || '' },
     { icon: '🎓', text: formatEnrollment(f) },
-    { icon: '🏟️', text: formatAthletics(f) },
+    { icon: '🏟️', text: athletics },
     { icon: '🦅', text: f.mascot ? `Mascot: ${f.mascot}` : '' },
     { icon: '🏅', text: formatRanking(f, edition) },
   ]
   return chips.filter((c) => c.text)
 }
+
+/** Alumni for the search preview: names only. The trailing "(descriptor)" can
+ *  name the state ("governor of Georgia"). */
+export function previewAlumni(f: SchoolFacts): string[] {
+  return (f.alumni ?? []).map((a) => a.replace(/\s*\([^)]*\)\s*$/, ''))
+}
+
+/** The licence the Wikipedia-derived stats are under (the preview's credit
+ *  links this instead of the article, which opens on the town). */
+export const CC_BY_SA_URL = 'https://creativecommons.org/licenses/by-sa/4.0/'
 
 /** The English Wikipedia URL for an article title (the card's credit link). */
 export function wikipediaUrl(title: string): string {

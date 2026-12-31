@@ -39,8 +39,9 @@ Suggest a fix" button (opens the bug form prefilled with the school — §Bug
 reports). The card is keyed by
 the round's prompt school and read from `public/schools.json`
 (`src/lib/schoolFacts.ts`; built by `scripts/build-schools.mjs`, see
-`docs/DATA.md` §School facts), fetched lazily on the first reveal and never
-before: the fact names the town. A missing row or a failed fetch renders
+`docs/DATA.md` §School facts), fetched lazily on the first reveal (or the first
+preview opened in the school search, which shows only its spoiler-free form —
+the fun fact names the town and is never shown before a reveal). A missing row or a failed fetch renders
 nothing — the game never waits on it. After round 5:
 total /500, streak, a **day recap map** (`RecapMap`: all five real towns as
 numbered green markers, each guess as an amber pin with a dashed line; tap a
@@ -72,7 +73,16 @@ Michigan" and was therefore hidden until the day was finished.) Two spellings
 are read loosely so a school that is in the game is not reported missing: the
 word "at" is optional ("…North Carolina at Wilmington" finds "…North Carolina
 Wilmington", and the reverse), and "UNC" reads as "University of North
-Carolina" (as do the campus initialisms: UNCW, UNCA, UNCG, UNCP, UNCC). A miss offers "+ Request to add it".
+Carolina" (as do the campus initialisms: UNCW, UNCA, UNCG, UNCP, UNCC). A miss offers "+ Request to add it". A match opens a **preview** (one at a
+time): the school card in its spoiler-free form — type, founding year, enrollment, division, mascot,
+rank and alumni names. Left out because they can name the town or state: the
+fun fact, the article link (the credit links the CC BY-SA licence instead),
+alumni descriptors ("governor of Georgia"), and the team nickname and
+conference ("Texans", "Sunshine State" — and any conference is a regional
+clue the paid hint charges for). `schoolsFile.test.ts` checks every real row.
+A failed load says so and offers no fix button — ending with
+"Something wrong? Suggest a fix". A school with no stats says so and still
+offers the fix.
 
 **The brand is the way home.** There are no routes: "home" is today's game —
 the round in play, or the results once the day is done — and every other
@@ -460,11 +470,9 @@ fine-grained PAT kept server-side and returns its URL; without the endpoint
 the form opens a prefilled GitHub issue page instead. The "is my school in the
 game?" miss opens the same form prefilled with "Please add "X" to the game."
 **Fact corrections:** the school card's "Suggest a fix" (after a guess and on
-the results rows) and the "wrong?" button beside each match in the school
-search open it prefilled with `Something looks wrong about "<school>": `
+the results rows, and in the school search's preview) opens it prefilled with `Something looks wrong about "<school>": `
 (`report.ts:factCheckMessage`), caret at the end; Send stays disabled until
-something is typed after an open-ended prefill like this one. The search still shows
-school names only, so this adds no spoiler.
+something is typed after an open-ended prefill like this one.
 Hardening (ported from KnowYourCity): fails closed without a rate limit or
 Turnstile; per-IP rate limit (5/min); server-side origin allowlist; body and
 field caps; `defang()` neutralises @mentions, code fences, Markdown links and

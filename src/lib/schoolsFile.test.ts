@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { promptSchool } from './schools'
+import { factChips, previewAlumni } from './schoolFacts'
 import {
   ALUMNI_BLOCKLIST,
   BLOCKED_ROLE,
@@ -185,5 +186,42 @@ describe('public/schools.json', () => {
     expect(
       seed.find((s) => s.school === 'University of Michigan')?.alumni?.[0],
     ).toBe('Spicy Al (all around great guy)')
+  })
+})
+
+/**
+ * The school search previews a school MID-ROUND, so nothing the preview
+ * prints may give the round's answer away (SchoolCard `preview`).
+ */
+describe('public/schools.json — the search preview never names the town or state', () => {
+  it('no preview line contains the town, the state, or a word built on the state ("Texans")', () => {
+    const leaks: string[] = []
+    for (const town of towns) {
+      const school = promptSchool(town)
+      const row = file!.schools.find((s) => s.school === school)
+      if (!row) continue
+      const text = [
+        ...factChips(row, file!.rankingEdition, { preview: true }).map(
+          (c) => c.text,
+        ),
+        ...previewAlumni(row),
+      ]
+        .join(' | ')
+        .toLowerCase()
+      // The state minus its last letter also catches "Texans", "Floridian",
+      // "Oklahoman" — the nickname and conference chips are dropped for that
+      // reason, and this keeps a mascot from bringing one back.
+      const banned = [town.name, town.state, town.state.slice(0, -1)]
+      for (const word of banned) {
+        if (!word) continue
+        const w = word.toLowerCase()
+        // A word the school's own name already says is no secret.
+        if (school.toLowerCase().includes(w)) continue
+        if (text.includes(w)) leaks.push(`${school}: "${word}" in "${text}"`)
+      }
+      if (/[()]/.test(previewAlumni(row).join('')))
+        leaks.push(`${school}: unstripped alumni descriptor`)
+    }
+    expect(leaks).toEqual([])
   })
 })
