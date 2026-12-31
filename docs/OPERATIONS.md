@@ -182,8 +182,8 @@ fails.
 
 If the counts are ever doubted (the check above returns anything else), run
 the file again — it rebuilds both tables from `scores` without ever emptying
-either, so the board stays right while it runs, and results submitted
-meanwhile are still counted (the triggers are created before the backfill,
+either, so the board is never worse than it was while it runs, and results
+submitted meanwhile are still counted (the triggers are created before the backfill,
 which uses `INSERT OR REPLACE`). `migrations apply` will not
 re-run an applied file, so use `npx wrangler d1 execute cps-leaderboard
 --remote -c worker/wrangler.toml --file
