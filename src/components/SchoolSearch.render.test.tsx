@@ -167,7 +167,7 @@ describe('SchoolSearch — preview a school that is in the game', () => {
     // The town is the answer to a round: still nowhere on screen.
     for (const spoiler of ['Lafayette', 'Indiana'])
       expect(container.textContent).not.toContain(spoiler)
-    expect(card.querySelector('a')).toBeNull()
+    expect(card.querySelector('a[href*="wikipedia.org"]')).toBeNull()
     // The row toggles the preview shut again.
     fireEvent.click(row)
     expect(screen.queryByRole('complementary')).toBeNull()

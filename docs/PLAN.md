@@ -39,8 +39,9 @@ Suggest a fix" button (opens the bug form prefilled with the school — §Bug
 reports). The card is keyed by
 the round's prompt school and read from `public/schools.json`
 (`src/lib/schoolFacts.ts`; built by `scripts/build-schools.mjs`, see
-`docs/DATA.md` §School facts), fetched lazily on the first reveal and never
-before: the fact names the town. A missing row or a failed fetch renders
+`docs/DATA.md` §School facts), fetched lazily on the first reveal (or the first
+preview opened in the school search, which shows only its spoiler-free form —
+the fun fact names the town and is never shown before a reveal). A missing row or a failed fetch renders
 nothing — the game never waits on it. After round 5:
 total /500, streak, a **day recap map** (`RecapMap`: all five real towns as
 numbered green markers, each guess as an amber pin with a dashed line; tap a
@@ -73,9 +74,13 @@ are read loosely so a school that is in the game is not reported missing: the
 word "at" is optional ("…North Carolina at Wilmington" finds "…North Carolina
 Wilmington", and the reverse), and "UNC" reads as "University of North
 Carolina" (as do the campus initialisms: UNCW, UNCA, UNCG, UNCP, UNCC). A miss offers "+ Request to add it". A match opens a **preview** (one at a
-time): the school card in its spoiler-free form — stats and alumni names only (no
-descriptors — "governor of Georgia"), no fun fact and no Wikipedia link,
-since those can name the town or state — ending with
+time): the school card in its spoiler-free form — type, founding year, enrollment, division, mascot,
+rank and alumni names. Left out because they can name the town or state: the
+fun fact, the article link (the credit links the CC BY-SA licence instead),
+alumni descriptors ("governor of Georgia"), and the team nickname and
+conference ("Texans", "Sunshine State" — and any conference is a regional
+clue the paid hint charges for). `schoolsFile.test.ts` checks every real row.
+A failed load says so and offers no fix button — ending with
 "Something wrong? Suggest a fix". A school with no stats says so and still
 offers the fix.
 

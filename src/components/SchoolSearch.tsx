@@ -3,7 +3,7 @@
  * in the dataset. A miss offers to request it — via the in-app report form
  * when `onRequest` is given, else a prefilled GitHub issue. A match opens a
  * PREVIEW of the school (SchoolCard in its spoiler-free form: stats and
- * alumni, no fun fact, no Wikipedia link); with `onRequest` the preview ends
+ * alumni names, nothing that can name the town or state); with `onRequest` the preview ends
  * with "Something wrong? Suggest a fix".
  *
  * It shows SCHOOL NAMES only — never a town or a state, which are the answer
@@ -99,7 +99,10 @@ export function SchoolSearch({
                   >
                     <span>{school}</span>
                     <span style={previewHint}>
-                      preview {open === school ? '▴' : '▾'}
+                      preview{' '}
+                      <span aria-hidden="true">
+                        {open === school ? '▴' : '▾'}
+                      </span>
                     </span>
                   </button>
                   {open === school && (

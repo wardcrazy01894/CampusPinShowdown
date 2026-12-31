@@ -154,8 +154,14 @@ describe('SchoolCard — preview (school search: no spoilers)', () => {
     expect(card.textContent).toContain('Gene Kelly · Paul Berg')
     expect(card.textContent).not.toContain('dancer')
     expect(card.textContent).not.toContain('Masked Rider leads')
+    // Team name and conference can name the state; the division cannot.
+    expect(card.textContent).toContain('D-I FBS')
+    expect(card.textContent).not.toContain('Red Raiders')
+    expect(card.textContent).not.toContain('Big 12')
+    // Credit kept; the only link is the licence, never the article.
     expect(card.textContent).toContain('Stats via Wikipedia')
-    expect(card.querySelector('a')).toBeNull()
+    const links = [...card.querySelectorAll('a')].map((a) => a.href)
+    expect(links).toEqual(['https://creativecommons.org/licenses/by-sa/4.0/'])
   })
 
   it('still offers "suggest a fix" for a school with nothing to show', async () => {
@@ -179,5 +185,23 @@ describe('SchoolCard — preview (school search: no spoilers)', () => {
       )
       unmount()
     }
+  })
+
+  it('says the stats could not be loaded — not that the school has none — when the file fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 404 })),
+    )
+    render(
+      <SchoolCard
+        school="Texas Tech University"
+        preview
+        onSuggest={() => {}}
+      />,
+    )
+    expect(await screen.findByText(/Couldn’t load the stats/)).toBeTruthy()
+    expect(screen.queryByText(/No stats for this school yet/)).toBeNull()
+    // Nothing was shown, so there is nothing to correct.
+    expect(screen.queryByRole('button', { name: /Suggest a fix/ })).toBeNull()
   })
 })
