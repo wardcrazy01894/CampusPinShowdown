@@ -41,6 +41,8 @@ describe('SchoolSearch', () => {
       <SchoolSearch towns={towns} onClose={() => {}} />,
     )
     expect(screen.getByText(/2 schools so far/)).toBeTruthy()
+    // The intro only promises what is still true: the LIST has no spoilers.
+    expect(screen.getByText(/a preview can give its town away/)).toBeTruthy()
     search('purdue')
     expect(screen.getByText(/In the game/)).toBeTruthy()
     expect(screen.getByText('Purdue University')).toBeTruthy()
@@ -140,9 +142,9 @@ describe('SchoolSearch — preview a school that is in the game', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('opens a spoiler-free preview from the row, with "suggest a fix" inside it — not on the bare name', async () => {
+  it('opens the school’s card from the row, with "suggest a fix" inside it — not on the bare name', async () => {
     const onRequest = vi.fn()
-    const { container } = render(
+    render(
       <SchoolSearch towns={towns} onClose={() => {}} onRequest={onRequest} />,
     )
     search('purdue')
@@ -164,10 +166,11 @@ describe('SchoolSearch — preview a school that is in the game', () => {
     expect(onRequest).toHaveBeenCalledWith(
       'Something looks wrong about "Purdue University": ',
     )
-    // The town is the answer to a round: still nowhere on screen.
-    for (const spoiler of ['Lafayette', 'Indiana'])
-      expect(container.textContent).not.toContain(spoiler)
-    expect(card.querySelector('a[href*="wikipedia.org"]')).toBeNull()
+    // The preview is the whole card (owner decision, 2026-12-31): fun fact,
+    // alumni descriptions and the article link included.
+    expect(card.textContent).toContain('It sits in West Lafayette, Indiana.')
+    expect(card.textContent).toContain('Neil Armstrong (astronaut)')
+    expect(card.querySelector('a[href*="wikipedia.org"]')).not.toBeNull()
     // The row toggles the preview shut again.
     fireEvent.click(row)
     expect(screen.queryByRole('complementary')).toBeNull()
