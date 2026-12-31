@@ -272,6 +272,15 @@ offline or a non-official game → the line and button are simply absent.
   list stops at 100, so a player below it has no other way to learn where
   they now stand (before this they kept their finish-time rank while the
   total grew). It ranks a score, not a player: no id is sent.
+- **The player's best.** The submit response carries `best`: the highest
+  total the server holds for that player that day. For an account that also
+  finished on another device it can be higher than this device's own score,
+  and it is the score the returned rank is for — so the client asks the
+  board to rank THAT score (`Results.tsx`), not its local one (issue #76).
+  `best` is as of this device's submit; if the account's other device
+  finishes higher later, the next account sync raises it on the cached
+  standing (`noteServerBest`), and the results screen picks it up on its
+  next load.
 - **Snapshot reads.** The public read is served from one stored row per
   (board, date) — `board_cache`, migration 0005; `boardSnapshot` /
   `boardView` in `worker/leaderboard-lib.mjs` — rebuilt from the scores at

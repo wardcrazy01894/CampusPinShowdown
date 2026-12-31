@@ -383,6 +383,61 @@ describe('planSync', () => {
   })
 })
 
+describe('syncProgress — the account’s best for today reaches the cached standing', () => {
+  const TOKEN = 'e'.repeat(48)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+  it('a higher score from another device raises `best` (issue #76, lower device first)', async () => {
+    const map = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      get length() {
+        return map.size
+      },
+      key: (i: number) => Array.from(map.keys())[i] ?? null,
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+    })
+    vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example')
+    // This device finished with 300 and cached its standing.
+    map.set(
+      `cps:lb:v1:usa:${TODAY}:${lineupHash(TOWNS)}`,
+      JSON.stringify({ rank: 5, total: 9, best: 300 }),
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          username: 'spicy_al',
+          name: 'Al',
+          streak: null,
+          // The same account's other device: 450 on another lineup, and an
+          // older day that must not count.
+          days: [
+            { date: TODAY, lineup: 'other', score: 450, rounds: null },
+            { date: YESTERDAY, lineup: 'other', score: 500, rounds: null },
+          ],
+        }),
+      })),
+    )
+    await syncProgress({
+      token: TOKEN,
+      username: 'spicy_al',
+      storageId: 'usa',
+      dateKey: TODAY,
+      towns: TOWNS,
+    })
+    expect(
+      JSON.parse(map.get(`cps:lb:v1:usa:${TODAY}:${lineupHash(TOWNS)}`)!).best,
+    ).toBe(450)
+  })
+})
+
 describe('syncProgress — whose save is this?', () => {
   const TOKEN = 'f'.repeat(48)
   let bodies: Record<string, unknown>[]

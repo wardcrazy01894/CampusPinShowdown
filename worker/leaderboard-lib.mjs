@@ -231,7 +231,8 @@ export function validateSubmission(body, now = new Date()) {
 
 /**
  * The standing right after a submit (?1 board, ?2 date, ?3 player key):
- * `total` players and how many have a `better` best than this player's.
+ * `total` players, how many have a `better` best than this player's, and
+ * the player's own `best`.
  *
  * ONE pass over the day's rows (D1 bills rows read; this runs on every
  * submit). The player's own best is a scalar lookup on the primary-key
@@ -243,7 +244,9 @@ export const STANDING_SQL = `
   SELECT COUNT(*) AS total,
     COALESCE(SUM(score > (SELECT MAX(+score) FROM scores
                           WHERE board = ?1 AND date = ?2 AND client_id = ?3)), 0)
-      AS better
+      AS better,
+    (SELECT MAX(+score) FROM scores
+       WHERE board = ?1 AND date = ?2 AND client_id = ?3) AS best
   FROM (
     SELECT MAX(score) AS score FROM scores
     WHERE board = ?1 AND date = ?2
@@ -284,7 +287,11 @@ export async function upsertAndRank(
   const standing = db.prepare(STANDING_SQL).bind(board, date, clientId)
   const results = await db.batch([upsert, standing])
   const row = results[1].results[0]
-  return { rank: Number(row.better) + 1, total: Number(row.total) }
+  const placed = { rank: Number(row.better) + 1, total: Number(row.total) }
+  // The player's best for the day as the server holds it — which, for an
+  // account that also finished on another device, can be higher than the
+  // score just sent. The client ranks THAT score from then on (issue #76).
+  return Number.isInteger(row.best) ? { ...placed, best: row.best } : placed
 }
 
 /** Stored rounds text → the list of rounds, or null when absent/unreadable. */

@@ -151,8 +151,11 @@ export function Results({
       setStanding(s)
       // The cached standing is write-once, so refresh rank/total against a
       // fresh read so "Nth of Y" stays current as more players finish.
-      const fresh = await fetchLeaderboard(dateKey, bestScore)
-      if (live && fresh) setStanding(refreshStanding(s, fresh, bestScore))
+      // Rank the score the SERVER holds for this player: an account that also
+      // finished on another device may have a higher one than this device.
+      const mine = Math.max(bestScore, s.best ?? 0)
+      const fresh = await fetchLeaderboard(dateKey, mine)
+      if (live && fresh) setStanding(refreshStanding(s, fresh, mine))
     }
     // Best-effort: any failure leaves the cached standing in place.
     run().catch(() => {})
@@ -274,7 +277,9 @@ export function Results({
     return (
       <Leaderboard
         dateKey={dateKey}
-        yourScore={official ? bestScore : undefined}
+        yourScore={
+          official ? Math.max(bestScore, standing?.best ?? 0) : undefined
+        }
         yourStanding={standing}
         onClose={() => setShowBoard(false)}
         // The towns just played: rows played on the same lineup can open to

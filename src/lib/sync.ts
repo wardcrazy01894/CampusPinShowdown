@@ -27,7 +27,7 @@ import {
   type ServerStreak,
 } from './account'
 import { isValidDateKey } from './daily'
-import { submitDailyScore } from './leaderboard'
+import { noteServerBest, submitDailyScore } from './leaderboard'
 import { log } from './log'
 import {
   lineupHash,
@@ -326,6 +326,13 @@ export async function syncProgress(input: {
   const me = await fetchMe(token, streakClaim(loadState(storageId).streak))
   if (!me.ok)
     return { status: me.status === 401 ? 'signed-out' : 'offline', ...none }
+
+  // The account's best for today, whatever lineup or device it came from:
+  // the results screen ranks that score, not this device's own (issue #76).
+  const todays = (Array.isArray(me.days) ? me.days : [])
+    .filter((d) => d?.date === dateKey && typeof d.score === 'number')
+    .map((d) => d.score)
+  if (todays.length) noteServerBest(dateKey, Math.max(...todays))
 
   // Read the save AFTER the await: the player may have finished a round (or
   // the day) while the request was in flight.
