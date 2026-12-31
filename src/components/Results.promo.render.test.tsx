@@ -87,9 +87,22 @@ describe('Results — WhereHePlay links', () => {
     expect(promos()).toHaveLength(0)
   })
 
-  it('following either link retires them for later visits, not this one', () => {
+  it('is not a landmark: two same-named regions would be indistinguishable', () => {
     mount()
-    const link = promos()[0]
+    expect(screen.queryAllByRole('complementary')).toHaveLength(0)
+  })
+
+  it('a middle-click (open in a new tab) also retires them', () => {
+    mount()
+    const link = promos()[1]
+    link.addEventListener('auxclick', (e) => e.preventDefault())
+    fireEvent(link, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    expect(isPromoDone()).toBe(true)
+  })
+
+  it.each([0, 1])('following link #%i retires them later, not now', (which) => {
+    mount()
+    const link = promos()[which]
     link.addEventListener('click', (e) => e.preventDefault()) // jsdom: no nav
     fireEvent.click(link)
     expect(promos()).toHaveLength(2) // no layout jump under the click

@@ -26,10 +26,9 @@ export function CrossPromo({
   compact = false,
 }: CrossPromoProps) {
   return (
-    <aside
-      className={compact ? 'promo promo--compact' : 'promo'}
-      aria-label="Another game from us"
-    >
+    // A plain div, not an <aside>: it is drawn twice, and two landmarks with
+    // one name are indistinguishable in a screen reader's landmark list.
+    <div className={compact ? 'promo promo--compact' : 'promo'}>
       {/* noopener only (no noreferrer): WhereHePlay's analytics can then see
           that the visit came from here. */}
       <a
@@ -38,6 +37,10 @@ export function CrossPromo({
         rel="noopener"
         className="promo__link"
         onClick={onFollow}
+        // Middle-click opens the link too, without a `click` event.
+        onAuxClick={(e) => {
+          if (e.button === 1) onFollow()
+        }}
       >
         <span className="promo__icons" aria-hidden="true">
           🏈🏀
@@ -61,6 +64,6 @@ export function CrossPromo({
       >
         ✕
       </button>
-    </aside>
+    </div>
   )
 }
