@@ -45,7 +45,7 @@ describe('replay-aware standing (one human = one competitor)', () => {
     await submit('device-B', 300, 'aaaa')
     await submit('device-A', 400, 'aaaa')
     const a = await submit('device-A', 350, 'bbbb')
-    expect(a).toEqual({ rank: 1, total: 2 })
+    expect(a).toEqual({ rank: 1, total: 2, best: 400 })
   })
 
   it('keep-max per lineup (a reload cannot lower a stored score)', async () => {
@@ -59,13 +59,27 @@ describe('replay-aware standing (one human = one competitor)', () => {
     await submit('device-A', 400, 'aaaa')
     await submit('device-B', 400, 'aaaa')
     const c = await submit('device-C', 300, 'aaaa')
-    expect(c).toEqual({ rank: 3, total: 3 })
+    expect(c).toEqual({ rank: 3, total: 3, best: 300 })
   })
 
   it('days are independent', async () => {
     await submit('device-A', 500, 'aaaa', '2026-10-28')
     const b = await submit('device-B', 100, 'bbbb', '2026-10-29')
-    expect(b).toEqual({ rank: 1, total: 1 })
+    expect(b).toEqual({ rank: 1, total: 1, best: 100 })
+  })
+})
+
+describe('the submit also reports the player’s BEST for the day (issue #76)', () => {
+  it('is the highest score the server holds for that player, not the one just sent', async () => {
+    expect(await submit('acct:7', 450, 'aaaa')).toMatchObject({ best: 450 })
+    // A second device of the same account finishes lower: still 450, and the
+    // rank is the 450's.
+    await submit('device-B', 300, 'aaaa')
+    expect(await submit('acct:7', 200, 'bbbb')).toEqual({
+      rank: 1,
+      total: 2,
+      best: 450,
+    })
   })
 })
 

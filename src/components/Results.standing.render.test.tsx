@@ -133,3 +133,25 @@ it('never submits a non-official (shuffle / date override) game', async () => {
   expect(screen.queryByText(/You placed/)).toBeNull()
   expect(screen.getByText(/Streak 1 \(best 1\)/)).toBeTruthy()
 })
+
+it('ranks the ACCOUNT’s best when the server holds a higher score than this device (issue #76)', async () => {
+  // Finished with 350 here; the same account finished with 450 elsewhere.
+  submitDailyScore.mockResolvedValueOnce({
+    rank: 1,
+    total: 2,
+    best: 450,
+  } as never)
+  render(
+    <Results
+      dateKey="2026-10-29"
+      bounds={REGION.bounds}
+      results={five}
+      totalScore={350}
+      lineup="cccc"
+      streak={{ current: 1, best: 1 }}
+      official={true}
+    />,
+  )
+  await screen.findByRole('button', { name: /1st of 2/ })
+  expect(fetchLeaderboard).toHaveBeenCalledWith('2026-10-29', 450)
+})

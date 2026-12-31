@@ -175,6 +175,36 @@ describe('submitDailyScore', () => {
   })
 })
 
+describe('submitDailyScore — the server’s best for the day (issue #76)', () => {
+  const submitWith = async (body: unknown) => {
+    vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', 'https://lb.example/')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => body })),
+    )
+    return submitDailyScore({
+      dateKey: '2026-12-30',
+      score: 200,
+      lineup: 'best' + Math.random().toString(36).slice(2, 8),
+      official: true,
+    })
+  }
+  it('keeps a valid best on the standing', async () => {
+    expect(await submitWith({ rank: 1, total: 9, best: 450 })).toEqual({
+      rank: 1,
+      total: 9,
+      best: 450,
+    })
+  })
+  it('drops a missing or malformed one', async () => {
+    for (const best of [undefined, '450', 450.5, -1, 501])
+      expect(await submitWith({ rank: 1, total: 9, best })).toEqual({
+        rank: 1,
+        total: 9,
+      })
+  })
+})
+
 describe('fetchLeaderboard', () => {
   it('returns null without an endpoint, on a rejected read, and on a network error', async () => {
     vi.stubEnv('VITE_LEADERBOARD_ENDPOINT', '')
@@ -528,6 +558,15 @@ describe('refreshStanding', () => {
         10,
       ),
     ).toEqual({ rank: 5, total: 5 })
+  })
+  it('carries the server’s best through a refresh', () => {
+    expect(
+      refreshStanding(
+        { rank: 1, total: 9, best: 450 },
+        { total: 9, scores: [500], rank: 2 },
+        450,
+      ),
+    ).toEqual({ rank: 2, total: 9, best: 450 })
   })
   it('the server’s rank also wins inside the window', () => {
     expect(

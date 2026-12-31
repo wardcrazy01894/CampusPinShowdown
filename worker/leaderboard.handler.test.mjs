@@ -331,6 +331,12 @@ describe('leaderboard worker handler', () => {
     expect(env.DB.batch).toHaveBeenCalledOnce()
   })
 
+  it('passes the player’s best for the day through when the query reports it', async () => {
+    const env = makeEnv({ DB: fakeDB({ better: 0, total: 9, best: 450 }) })
+    const res = await handler.fetch(post(goodBody({ score: 200 })), env)
+    expect(await res.json()).toEqual({ ok: true, rank: 1, total: 9, best: 450 })
+  })
+
   it('kicks the lazy prune after a successful submit via ctx.waitUntil (never on the response path)', async () => {
     const env = makeEnv({ DB: fakeDBWithStreak({ better: 0, total: 1 }, null) })
     const pending = []

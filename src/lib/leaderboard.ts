@@ -43,6 +43,10 @@ export interface Standing {
   total: number
   /** The player's server-side streak after this submission, when available. */
   streak?: Streak
+  /** The player's best total for the day as the SERVER holds it. For an
+   *  account that also finished on another device it can be higher than
+   *  anything on this one — and it is the score the rank is for. */
+  best?: number
 }
 
 /**
@@ -59,6 +63,9 @@ export function mergeStreak(local: Streak, server?: Streak | null): Streak {
     best: Math.max(local.best, server.best),
   }
 }
+
+/** A perfect day: 5 rounds × 100 (kept in step with scoring.ts and the worker). */
+const MAX_DAY_TOTAL = 500
 
 /** Only show a "top X%" once the field is big enough for it to mean anything. */
 export const PERCENTILE_MIN_TOTAL = 20
@@ -235,6 +242,14 @@ export async function submitDailyScore(
       typeof data.streak.best === 'number'
     )
       standing.streak = { current: data.streak.current, best: data.streak.best }
+    const best = (data as { best?: unknown }).best
+    if (
+      typeof best === 'number' &&
+      Number.isInteger(best) &&
+      best >= 0 &&
+      best <= MAX_DAY_TOTAL
+    )
+      standing.best = best
     writeStanding(args.dateKey, args.lineup, standing)
     log.info('leaderboard', 'score submitted', {
       rank: standing.rank,
@@ -375,6 +390,7 @@ export function refreshStanding(
   const total = Math.max(fresh.total, cached.total, rank, 1)
   const out: Standing = { rank, total }
   if (cached.streak) out.streak = cached.streak
+  if (cached.best !== undefined) out.best = cached.best
   return out
 }
 

@@ -37,7 +37,7 @@ with KnowYourCity's `kyc-leaderboard` (the code is a port of it).
 Request/response shape:
 
 - **Submit:** `POST { board: "usa", date, score, clientId, lineup, rounds?, streak?, token?, turnstileToken? }`
-  → `{ ok, rank, total, streak? }` (`streak` = `{ current, best }`). `rounds`
+  → `{ ok, rank, total, best, streak? }` (`streak` = `{ current, best }`; `best` = the player's highest total that day as the server holds it). `rounds`
   is `[[lat, lng, score, hinted], …]` (five, adding up to `score`); with a
   valid session `token` the score is the account's. `streak` is the device's
   own local streak `{ current, best, last }`; a plausible one is merged into
