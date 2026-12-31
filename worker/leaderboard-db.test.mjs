@@ -572,6 +572,57 @@ describe('running counts (migration 0006): the standing never re-reads the day',
     expect(await dayCounts(db, 'usa', '2031-01-01')).toEqual({})
   })
 
+  it('the prune finds the old counts by key (no scan of every stored day)', () => {
+    for (const t of ['day_best', 'day_hist']) {
+      const plan = db
+        .prepare(
+          `EXPLAIN QUERY PLAN DELETE FROM ${t} WHERE board = ?2 AND date < ?1`,
+        )
+        .bind('2026-08-01', 'usa')
+        .all()
+        .results.map((r) => r.detail)
+        .join('\n')
+      expect(plan).toMatch(/SEARCH .*\(board=\? AND date<\?\)/)
+    }
+  })
+
+  it('a result submitted while the migration runs is still counted', async () => {
+    // The old worker keeps taking results during the migration. Run the file
+    // one statement at a time with a submit after each: whatever point a
+    // result lands at, the counts end up exact.
+    db = freshDb({ before: '0006' })
+    await upsertExact('device-A', 400, 'aaaa')
+    await upsertExact('device-B', 300, 'aaaa')
+    const sql = readFileSync(
+      new URL('./migrations/0006_running_counts.sql', import.meta.url),
+      'utf8',
+    )
+    // Split into statements, keeping each trigger body whole.
+    const statements = []
+    let current = []
+    let inBody = false
+    for (const line of sql.split('\n')) {
+      if (line.startsWith('--') || (!line.trim() && !current.length)) continue
+      current.push(line)
+      if (line === 'BEGIN') inBody = true
+      const ends = inBody ? line === 'END;' : line.trimEnd().endsWith(';')
+      if (!ends) continue
+      statements.push(current.join('\n'))
+      current = []
+      inBody = false
+    }
+    // Two tables, three triggers, four backfill statements.
+    expect(statements).toHaveLength(9)
+    let n = 0
+    for (const st of statements) {
+      db.exec(st)
+      await upsertExact(`late-${n}`, 25 * (n % 21), 'aaaa')
+      await upsertExact('device-A', 400 + n, `l${n}`) // an existing player too
+      n++
+    }
+    expect(stored()).toEqual(truth())
+  })
+
   it('unreadable counts are an empty day, not a crash', () => {
     for (const bad of [null, undefined, '', 'nope', '[1,2]'])
       expect(parseCounts(bad)).toEqual({})

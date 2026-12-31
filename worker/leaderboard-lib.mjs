@@ -330,6 +330,10 @@ export async function upsertAndRank(
   // THAT score from then on (issue #76).
   const best = Number.isInteger(row?.best) ? row.best : score
   // At least 1: the player is on the board, whatever the counts row says.
+  // An empty counts row right after a submit means the triggers are missing
+  // or the counts have drifted — say so instead of quietly showing "1 of 1".
+  if (fieldSize(counts) === 0)
+    console.warn('leaderboard counts missing after submit', { board, date })
   const total = Math.max(fieldSize(counts), 1)
   return { rank: Math.min(rankOf(counts, best), total), total, best }
 }
@@ -596,8 +600,19 @@ export async function pruneOldScores(db, cutoff) {
     .run()
   // The running counts of those days. AFTER the scores: deleting a score
   // fires the trigger that keeps them, which would re-create a day's row.
-  await db.prepare(`DELETE FROM day_best WHERE date < ?1`).bind(cutoff).run()
-  await db.prepare(`DELETE FROM day_hist WHERE date < ?1`).bind(cutoff).run()
+  // (The triggers have already emptied day_best for those days; this is the
+  // belt to their braces.) Per board, so both deletes are a keyed range on
+  // the primary key instead of a scan of every stored day.
+  for (const board of BOARDS) {
+    await db
+      .prepare(`DELETE FROM day_best WHERE board = ?2 AND date < ?1`)
+      .bind(cutoff, board)
+      .run()
+    await db
+      .prepare(`DELETE FROM day_hist WHERE board = ?2 AND date < ?1`)
+      .bind(cutoff, board)
+      .run()
+  }
   return res?.meta?.changes ?? 0
 }
 

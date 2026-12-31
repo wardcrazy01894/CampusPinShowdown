@@ -492,7 +492,10 @@ describe('leaderboard worker scheduled (retention prune)', () => {
     )
     await Promise.all(pending)
     const tables = db.calls.all.map(
-      (sql) => /DELETE FROM (\w+) WHERE date <\s*\?1/.exec(sql)?.[1],
+      (sql) =>
+        /DELETE FROM (\w+) WHERE (?:board = \?2 AND )?date <\s*\?1/.exec(
+          sql,
+        )?.[1],
     )
     // The counts go AFTER the scores: deleting a score fires the trigger
     // that keeps them, which would re-create a day's row.
