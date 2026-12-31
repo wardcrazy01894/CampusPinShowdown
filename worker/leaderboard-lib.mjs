@@ -299,7 +299,9 @@ export const TOP_LIMIT = 100
  * player below it could never learn their current rank: the client was left
  * showing the rank from the moment they finished while the field kept
  * growing (issue #74). It is a rank for a score, not for a player — no id is
- * involved, and nothing is revealed that the scores themselves don't.
+ * involved. Asking about every score 0–500 would rebuild the day's whole
+ * score distribution (the list alone stops at `limit`); that is anonymous
+ * and rate-limited, and accepted.
  */
 export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
   const list = db
@@ -321,22 +323,26 @@ export async function topScores(db, board, date, limit = TOP_LIMIT, yourScore) {
        WHERE board = ?1 AND date = ?2`,
     )
     .bind(board, date)
-  const stmts = [list, count]
-  if (yourScore !== undefined)
-    stmts.push(
-      db
-        .prepare(
-          `SELECT COUNT(*) AS better FROM (
-             SELECT MAX(score) AS score FROM scores
-             WHERE board = ?1 AND date = ?2
-             GROUP BY client_id
-           ) WHERE score > ?3`,
-        )
-        .bind(board, date, yourScore),
-    )
-  const [listRes, countRes, betterRes] = await db.batch(stmts)
+  // With a score to rank, ONE statement answers both questions over the
+  // per-player bests (rather than a third pass over the day's rows — D1 bills
+  // rows read). SUM over no rows is NULL → rank 1.
+  const tally =
+    yourScore === undefined
+      ? count
+      : db
+          .prepare(
+            `SELECT COUNT(*) AS total, SUM(score > ?3) AS better FROM (
+               SELECT MAX(score) AS score FROM scores
+               WHERE board = ?1 AND date = ?2
+               GROUP BY client_id
+             )`,
+          )
+          .bind(board, date, yourScore)
+  const [listRes, countRes] = await db.batch([list, tally])
   return {
-    ...(betterRes ? { rank: Number(betterRes.results[0].better) + 1 } : {}),
+    ...(yourScore === undefined
+      ? {}
+      : { rank: (Number(countRes.results[0].better) || 0) + 1 }),
     total: Number(countRes.results[0].total) || 0,
     scores: listRes.results.map((r) => Number(r.score)),
     names: listRes.results.map((r) =>

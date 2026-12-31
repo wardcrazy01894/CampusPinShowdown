@@ -78,6 +78,17 @@ describe('topScores rank of a score (fresh standing below the top-N window)', ()
     expect((await topScores(db, 'usa', DAY, 1, 0)).rank).toBe(5)
   })
 
+  it('an empty day ranks any score 1st of 0, and the total stays per player', async () => {
+    expect(await topScores(db, 'usa', DAY, 1, 300)).toMatchObject({
+      rank: 1,
+      total: 0,
+    })
+    await submit('device-A', 400, 'aaaa')
+    await submit('device-A', 350, 'bbbb')
+    await submit('device-B', 380, 'aaaa')
+    expect((await topScores(db, 'usa', DAY, 1, 300)).total).toBe(2)
+  })
+
   it('sends no rank when no score is asked about', async () => {
     await submit('device-A', 400, 'aaaa')
     expect('rank' in (await topScores(db, 'usa', DAY))).toBe(false)

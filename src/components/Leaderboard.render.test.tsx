@@ -28,6 +28,8 @@ it('ranks the board (ties share a rank), highlights the viewer, shows the off-li
     />,
   )
   expect(await screen.findByText(/4 players today/)).toBeTruthy()
+  // The viewer's score rides along so the server can rank it (issue #74).
+  expect(fetchLeaderboard).toHaveBeenCalledWith('2026-10-29', 300)
   expect(screen.getByText(/🥇 1st/)).toBeTruthy()
   expect(screen.getAllByText(/🥈 2nd/)).toHaveLength(2) // tie at 420
   // Viewer's 300 is below the returned window → separate standing line.

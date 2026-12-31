@@ -22,7 +22,7 @@ const fakeDB = (rankRow = { better: 2, total: 10 }) => {
 }
 
 // Fake D1 for the GET view path: batch() returns [scoresResult, countResult].
-// With a score to rank, a third statement rides in the batch: [.., betterResult].
+// With a score to rank, the count statement also carries `better`.
 const fakeViewDB = (
   scores = [480, 455, 420],
   total = scores.length,
@@ -31,13 +31,10 @@ const fakeViewDB = (
   const stmt = { bind: () => stmt }
   return {
     prepare: vi.fn(() => stmt),
-    batch: vi.fn(async (stmts) =>
-      [
-        { results: scores.map((s) => ({ score: s })) },
-        { results: [{ total }] },
-        { results: [{ better }] },
-      ].slice(0, stmts.length),
-    ),
+    batch: vi.fn(async () => [
+      { results: scores.map((s) => ({ score: s })) },
+      { results: [{ total, better }] },
+    ]),
   }
 }
 
