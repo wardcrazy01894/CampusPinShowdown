@@ -189,4 +189,20 @@ describe('SchoolCard — preview (school search)', () => {
     // Nothing was shown, so there is nothing to correct.
     expect(screen.queryByRole('button', { name: /Suggest a fix/ })).toBeNull()
   })
+
+  it('renders nothing while the stats are still loading (no flash of "couldn’t load")', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    const { container } = render(
+      <SchoolCard
+        school="Texas Tech University"
+        preview
+        onSuggest={() => {}}
+      />,
+    )
+    await Promise.resolve()
+    expect(container.textContent).toBe('')
+  })
 })
