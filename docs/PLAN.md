@@ -72,7 +72,12 @@ Michigan" and was therefore hidden until the day was finished.) Two spellings
 are read loosely so a school that is in the game is not reported missing: the
 word "at" is optional ("…North Carolina at Wilmington" finds "…North Carolina
 Wilmington", and the reverse), and "UNC" reads as "University of North
-Carolina" (as do the campus initialisms: UNCW, UNCA, UNCG, UNCP, UNCC). A miss offers "+ Request to add it".
+Carolina" (as do the campus initialisms: UNCW, UNCA, UNCG, UNCP, UNCC). A miss offers "+ Request to add it". A match opens a **preview** (one at a
+time): the school card in its spoiler-free form — stats and alumni names only (no
+descriptors — "governor of Georgia"), no fun fact and no Wikipedia link,
+since those can name the town or state — ending with
+"Something wrong? Suggest a fix". A school with no stats says so and still
+offers the fix.
 
 **The brand is the way home.** There are no routes: "home" is today's game —
 the round in play, or the results once the day is done — and every other
@@ -460,11 +465,9 @@ fine-grained PAT kept server-side and returns its URL; without the endpoint
 the form opens a prefilled GitHub issue page instead. The "is my school in the
 game?" miss opens the same form prefilled with "Please add "X" to the game."
 **Fact corrections:** the school card's "Suggest a fix" (after a guess and on
-the results rows) and the "wrong?" button beside each match in the school
-search open it prefilled with `Something looks wrong about "<school>": `
+the results rows, and in the school search's preview) opens it prefilled with `Something looks wrong about "<school>": `
 (`report.ts:factCheckMessage`), caret at the end; Send stays disabled until
-something is typed after an open-ended prefill like this one. The search still shows
-school names only, so this adds no spoiler.
+something is typed after an open-ended prefill like this one.
 Hardening (ported from KnowYourCity): fails closed without a rate limit or
 Turnstile; per-IP rate limit (5/min); server-side origin allowlist; body and
 field caps; `defang()` neutralises @mentions, code fences, Markdown links and

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, cleanup, screen, fireEvent } from '@testing-library/react'
 import { SchoolSearch } from './SchoolSearch'
+import { resetSchoolFactsCache } from '../lib/schoolFacts'
 import type { Town } from '../types'
 
 const town = (
@@ -111,30 +112,88 @@ describe('SchoolSearch — in-app request', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(2)
   })
+})
 
-  it('lets a player flag a mistake about a school that IS in the game (issue #83)', () => {
+describe('SchoolSearch — preview a school that is in the game', () => {
+  const file = {
+    version: 1,
+    generated: '2026-12-31',
+    attribution: 'Wikipedia',
+    rankingEdition: 2026,
+    schools: [
+      {
+        school: 'Purdue University',
+        wikipedia: 'Purdue University',
+        funFact: 'It sits in West Lafayette, Indiana.',
+        type: 'Public',
+        founded: 1869,
+        alumni: ['Neil Armstrong (astronaut)'],
+      },
+    ],
+  }
+  beforeEach(() => {
+    resetSchoolFactsCache()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => file })),
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens a spoiler-free preview from the row, with "suggest a fix" inside it — not on the bare name', async () => {
     const onRequest = vi.fn()
     const { container } = render(
       <SchoolSearch towns={towns} onClose={() => {}} onRequest={onRequest} />,
     )
     search('purdue')
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Report a mistake about Purdue University',
-      }),
-    )
+    // Nothing about mistakes beside the bare name.
+    expect(
+      screen.queryByRole('button', { name: /wrong|mistake|fix/i }),
+    ).toBeNull()
+    const row = screen.getByRole('button', { name: /Purdue University/ })
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    expect(row.textContent).toContain('preview')
+    fireEvent.click(row)
+    expect(row.getAttribute('aria-expanded')).toBe('true')
+    const card = await screen.findByRole('complementary', {
+      name: 'About Purdue University',
+    })
+    expect(card.textContent).toContain('Public · founded 1869')
+    expect(card.textContent).toContain('Neil Armstrong')
+    fireEvent.click(screen.getByRole('button', { name: /Suggest a fix/ }))
     expect(onRequest).toHaveBeenCalledWith(
       'Something looks wrong about "Purdue University": ',
     )
-    // Still no spoilers on the screen.
-    expect(container.textContent).not.toContain('Lafayette')
+    // The town is the answer to a round: still nowhere on screen.
+    for (const spoiler of ['Lafayette', 'Indiana'])
+      expect(container.textContent).not.toContain(spoiler)
+    expect(card.querySelector('a')).toBeNull()
+    // The row toggles the preview shut again.
+    fireEvent.click(row)
+    expect(screen.queryByRole('complementary')).toBeNull()
   })
 
-  it('has no mistake button without onRequest', () => {
-    render(<SchoolSearch towns={towns} onClose={() => {}} />)
+  it('keeps one preview open at a time and closes it when the search changes', async () => {
+    const two = [
+      ...towns,
+      town('Hammond', 'IN', 'Indiana', ['Purdue University Northwest']),
+    ]
+    render(<SchoolSearch towns={two} onClose={() => {}} />)
     search('purdue')
-    expect(
-      screen.queryByRole('button', { name: /Report a mistake/ }),
-    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Purdue University\s*preview/ }),
+    )
+    await screen.findByRole('complementary', {
+      name: 'About Purdue University',
+    })
+    fireEvent.click(
+      screen.getByRole('button', { name: /Purdue University Northwest/ }),
+    )
+    await screen.findByRole('complementary', {
+      name: 'About Purdue University Northwest',
+    })
+    expect(screen.getAllByRole('complementary')).toHaveLength(1)
+    search('purdue u')
+    expect(screen.queryByRole('complementary')).toBeNull()
   })
 })

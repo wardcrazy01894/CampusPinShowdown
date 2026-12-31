@@ -138,3 +138,46 @@ describe('SchoolCard', () => {
     expect(screen.queryByRole('button', { name: /Suggest a fix/ })).toBeNull()
   })
 })
+
+describe('SchoolCard — preview (school search: no spoilers)', () => {
+  it('shows the stats and alumni but never the fun fact or a Wikipedia link (both can name the town)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => file })),
+    )
+    render(<SchoolCard school="Texas Tech University" preview />)
+    const card = await screen.findByRole('complementary', {
+      name: 'About Texas Tech University',
+    })
+    expect(card.textContent).toContain('Public · founded 1923')
+    // Names only: a descriptor can name the state ("governor of Georgia").
+    expect(card.textContent).toContain('Gene Kelly · Paul Berg')
+    expect(card.textContent).not.toContain('dancer')
+    expect(card.textContent).not.toContain('Masked Rider leads')
+    expect(card.textContent).toContain('Stats via Wikipedia')
+    expect(card.querySelector('a')).toBeNull()
+  })
+
+  it('still offers "suggest a fix" for a school with nothing to show', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => file })),
+    )
+    const onSuggest = vi.fn()
+    // Tiny College has only a fun fact; Nowhere U has no row at all.
+    for (const school of ['Tiny College', 'Nowhere U']) {
+      const { unmount } = render(
+        <SchoolCard school={school} preview onSuggest={onSuggest} />,
+      )
+      expect(
+        await screen.findByText(/No stats for this school yet/),
+      ).toBeTruthy()
+      expect(screen.queryByText(/It is tiny/)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Suggest a fix/ }))
+      expect(onSuggest).toHaveBeenLastCalledWith(
+        `Something looks wrong about "${school}": `,
+      )
+      unmount()
+    }
+  })
+})
