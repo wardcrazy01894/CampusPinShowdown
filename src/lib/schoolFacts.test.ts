@@ -3,7 +3,6 @@ import {
   schoolsUrl,
   findSchoolFacts,
   factChips,
-  previewAlumni,
   formatEnrollment,
   formatAthletics,
   formatRanking,
@@ -116,24 +115,6 @@ describe('factChips', () => {
       { icon: '🦅', text: 'Mascot: Masked Rider, Raider Red' },
       { icon: '🏅', text: '#186 National Universities (U.S. News 2026)' },
     ])
-  })
-  it('preview: athletics keeps only the division — a nickname ("Texans") or a conference ("Sunshine State") can name the state', () => {
-    expect(factChips(ttu, 2026, { preview: true })).toEqual([
-      { icon: '🏛️', text: 'Public · founded 1923' },
-      { icon: '🎓', text: '34,184 undergrad · 8,271 grad (fall 2025)' },
-      { icon: '🏟️', text: 'D-I FBS' },
-      { icon: '🦅', text: 'Mascot: Masked Rider, Raider Red' },
-      { icon: '🏅', text: '#186 National Universities (U.S. News 2026)' },
-    ])
-  })
-  it('previewAlumni keeps names and drops the trailing descriptor', () => {
-    expect(
-      previewAlumni({
-        ...ttu,
-        alumni: ['Nathan Deal (governor of Georgia)', 'Plain Name'],
-      }),
-    ).toEqual(['Nathan Deal', 'Plain Name'])
-    expect(previewAlumni({ ...ttu, alumni: undefined })).toEqual([])
   })
   it('drops empty chips and copes with a bare row', () => {
     expect(

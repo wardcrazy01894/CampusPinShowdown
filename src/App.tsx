@@ -88,8 +88,9 @@ export function App() {
   const [homeEpoch, setHomeEpoch] = useState(0)
   // Today's game phase, reported by <Game> — drives the play/results layout
   // (`is-playing`). (It used to gate the school search too, back when that
-  // listed towns; the search now shows school names only — lib/search.ts —
-  // so it is offered on every screen.)
+  // listed towns; its list now shows school names only — lib/search.ts — so
+  // it is offered on every screen. A preview the player opens can name the
+  // town; that is their call.)
   const [phase, setPhase] = useState<GamePhase | null>(() => {
     // Seed from the saved game so a resumed finished day is 'finished' on the
     // very first render; Game reports every later transition.

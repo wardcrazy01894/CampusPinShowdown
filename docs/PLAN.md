@@ -40,8 +40,7 @@ reports). The card is keyed by
 the round's prompt school and read from `public/schools.json`
 (`src/lib/schoolFacts.ts`; built by `scripts/build-schools.mjs`, see
 `docs/DATA.md` §School facts), fetched lazily on the first reveal (or the first
-preview opened in the school search, which shows only its spoiler-free form —
-the fun fact names the town and is never shown before a reveal). A missing row or a failed fetch renders
+preview opened in the school search). A missing row or a failed fetch renders
 nothing — the game never waits on it. After round 5:
 total /500, streak, a **day recap map** (`RecapMap`: all five real towns as
 numbered green markers, each guess as an amber pin with a dashed line; tap a
@@ -74,15 +73,12 @@ are read loosely so a school that is in the game is not reported missing: the
 word "at" is optional ("…North Carolina at Wilmington" finds "…North Carolina
 Wilmington", and the reverse), and "UNC" reads as "University of North
 Carolina" (as do the campus initialisms: UNCW, UNCA, UNCG, UNCP, UNCC). A miss offers "+ Request to add it". A match opens a **preview** (one at a
-time): the school card in its spoiler-free form — type, founding year, enrollment, division, mascot,
-rank and alumni names. Left out because they can name the town or state: the
-fun fact, the article link (the credit links the CC BY-SA licence instead),
-alumni descriptors ("governor of Georgia"), and the team nickname and
-conference ("Texans", "Sunshine State" — and any conference is a regional
-clue the paid hint charges for). `schoolsFile.test.ts` checks every real row.
-A failed load says so and offers no fix button — ending with
-"Something wrong? Suggest a fix". A school with no stats says so and still
-offers the fix.
+time): the whole school card — fun fact, stats, alumni, Wikipedia link —
+ending with "Something wrong? Suggest a fix". The preview can name the town
+(owner decision, 2026-12-31), so only the **list** is spoiler-free and the
+intro line says "a preview can give its town away". A school with no row says
+"No stats for this school yet." and still offers the fix; a failed load says
+so and offers none.
 
 **The brand is the way home.** There are no routes: "home" is today's game —
 the round in play, or the results once the day is done — and every other

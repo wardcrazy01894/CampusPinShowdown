@@ -139,8 +139,8 @@ describe('SchoolCard', () => {
   })
 })
 
-describe('SchoolCard — preview (school search: no spoilers)', () => {
-  it('shows the stats and alumni but never the fun fact or a Wikipedia link (both can name the town)', async () => {
+describe('SchoolCard — preview (school search)', () => {
+  it('shows the whole card: fun fact, team and conference, alumni with descriptions, the Wikipedia link', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({ ok: true, json: async () => file })),
@@ -149,42 +149,27 @@ describe('SchoolCard — preview (school search: no spoilers)', () => {
     const card = await screen.findByRole('complementary', {
       name: 'About Texas Tech University',
     })
+    expect(card.textContent).toContain('The Masked Rider leads the team out.')
     expect(card.textContent).toContain('Public · founded 1923')
-    // Names only: a descriptor can name the state ("governor of Georgia").
-    expect(card.textContent).toContain('Gene Kelly · Paul Berg')
-    expect(card.textContent).not.toContain('dancer')
-    expect(card.textContent).not.toContain('Masked Rider leads')
-    // Team name and conference can name the state; the division cannot.
-    expect(card.textContent).toContain('D-I FBS')
-    expect(card.textContent).not.toContain('Red Raiders')
-    expect(card.textContent).not.toContain('Big 12')
-    // Credit kept; the only link is the licence, never the article.
-    expect(card.textContent).toContain('Stats via Wikipedia')
-    const links = [...card.querySelectorAll('a')].map((a) => a.href)
-    expect(links).toEqual(['https://creativecommons.org/licenses/by-sa/4.0/'])
+    expect(card.textContent).toContain('Red Raiders · Big 12 · D-I FBS')
+    expect(card.textContent).toContain(
+      'Gene Kelly (dancer) · Paul Berg (biochemist)',
+    )
+    expect(card.querySelector('a')!.href).toContain('wikipedia.org')
   })
 
-  it('still offers "suggest a fix" for a school with nothing to show', async () => {
+  it('says a school with no row has no stats yet, and still offers "suggest a fix"', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({ ok: true, json: async () => file })),
     )
     const onSuggest = vi.fn()
-    // Tiny College has only a fun fact; Nowhere U has no row at all.
-    for (const school of ['Tiny College', 'Nowhere U']) {
-      const { unmount } = render(
-        <SchoolCard school={school} preview onSuggest={onSuggest} />,
-      )
-      expect(
-        await screen.findByText(/No stats for this school yet/),
-      ).toBeTruthy()
-      expect(screen.queryByText(/It is tiny/)).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: /Suggest a fix/ }))
-      expect(onSuggest).toHaveBeenLastCalledWith(
-        `Something looks wrong about "${school}": `,
-      )
-      unmount()
-    }
+    render(<SchoolCard school="Nowhere U" preview onSuggest={onSuggest} />)
+    expect(await screen.findByText(/No stats for this school yet/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Suggest a fix/ }))
+    expect(onSuggest).toHaveBeenLastCalledWith(
+      'Something looks wrong about "Nowhere U": ',
+    )
   })
 
   it('says the stats could not be loaded — not that the school has none — when the file fails', async () => {
@@ -203,5 +188,21 @@ describe('SchoolCard — preview (school search: no spoilers)', () => {
     expect(screen.queryByText(/No stats for this school yet/)).toBeNull()
     // Nothing was shown, so there is nothing to correct.
     expect(screen.queryByRole('button', { name: /Suggest a fix/ })).toBeNull()
+  })
+
+  it('renders nothing while the stats are still loading (no flash of "couldn’t load")', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    const { container } = render(
+      <SchoolCard
+        school="Texas Tech University"
+        preview
+        onSuggest={() => {}}
+      />,
+    )
+    await Promise.resolve()
+    expect(container.textContent).toBe('')
   })
 })

@@ -35,7 +35,7 @@ streak alive.
 | 🔥  | **Streaks & lifetime stats**     | Per-tier averages, a Wordle-style share card with the puzzle number, and a day recap map.                                                                                                  |
 | 🔊  | **Sound & celebration**          | A triumphant arpeggio for a perfect 100 down to a womp-womp for a miss; confetti + a crowd cheer for a strong day. 🔊/🔇 to mute.                                                          |
 | 🐛  | **In-app bug reports**           | Type what went wrong and send; it lands as a GitHub issue without leaving the site.                                                                                                        |
-| 🔎  | **"Is my town in the game?"**    | After today's puzzle, search by town, state or school; request a missing one with one click.                                                                                               |
+| 🔎  | **"Is my school in the game?"**  | Search by school name any time; preview a school's card, suggest a fix to it, or request a missing school with one click.                                                                  |
 | 🔁  | **No server needed to play**     | "Same 5 for everyone" is computed from the date (a per-town hash), so adding a town never re-rolls today's puzzle.                                                                         |
 | 💸  | **$0 hosting**                   | Free NASA tiles, free OpenStreetMap geocoding, no API keys; the only backend is two free-tier Cloudflare Workers.                                                                          |
 

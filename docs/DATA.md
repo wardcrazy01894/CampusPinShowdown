@@ -230,9 +230,7 @@ Wikipedia's ranking template moves to a new U.S. News edition.
   strips refs/links/comments and renders list/date templates. Anything it
   cannot read is left undefined.
 - Licensing: Wikipedia text is CC BY-SA 4.0 and Wikidata is CC0; the card
-  links the article (the school search's spoiler-free preview links the
-  licence instead — the article opens on the town), and the file's
-  `attribution` string says so. Fun facts
+  links the article, and the file's `attribution` string says so. Fun facts
   are ours.
 
 ### Guard test (`src/lib/schoolsFile.test.ts`)

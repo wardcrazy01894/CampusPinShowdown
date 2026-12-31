@@ -2,13 +2,15 @@
  * SchoolSearch — "is my school in the game?" Type a school, see whether it is
  * in the dataset. A miss offers to request it — via the in-app report form
  * when `onRequest` is given, else a prefilled GitHub issue. A match opens a
- * PREVIEW of the school (SchoolCard in its spoiler-free form: stats and
- * alumni names, nothing that can name the town or state); with `onRequest` the preview ends
- * with "Something wrong? Suggest a fix".
+ * PREVIEW of the school: the whole school card (fun fact, stats, alumni,
+ * Wikipedia link); with `onRequest` it ends with "Something wrong? Suggest a
+ * fix".
  *
- * It shows SCHOOL NAMES only — never a town or a state, which are the answer
- * to a round (lib/search.ts) — so App offers it on every screen, not just
- * after the day is finished.
+ * The LIST shows school names only — never a town or a state, which are the
+ * answer to a round (lib/search.ts) — so App offers it on every screen. An
+ * opened preview can name the town (owner decision, 2026-12-31: the full card
+ * is worth more than guarding a spoiler the player has to ask for); the intro
+ * line says so.
  */
 
 import { useEffect, useState, type CSSProperties } from 'react'
@@ -58,8 +60,8 @@ export function SchoolSearch({
       <h2 style={{ margin: '8px 0 4px' }}>Is my school in the game?</h2>
       <p style={{ marginTop: 0, opacity: 0.75 }}>
         Type a school’s name. {total.toLocaleString('en-US')}{' '}
-        {total === 1 ? 'school' : 'schools'} so far. No spoilers: it never says
-        where a school is.
+        {total === 1 ? 'school' : 'schools'} so far. The list never says where a
+        school is — a preview can give its town away.
       </p>
 
       <input
