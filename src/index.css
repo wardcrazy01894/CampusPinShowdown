@@ -848,3 +848,99 @@ body,
   border-top: none;
   padding-top: 0;
 }
+
+/* WhereHePlay link on the results screen (CrossPromo.tsx): a slim strip under
+   the score (`--compact`) and a card under the share card, each with a small ✕. In
+   the page flow on purpose — never an overlay. */
+.promo {
+  position: relative;
+  margin: 16px 0 0;
+}
+.promo__link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 48px 14px 16px; /* right: room for the ✕ */
+  border-radius: 12px;
+  border: 1px solid rgba(244, 180, 0, 0.45);
+  background: linear-gradient(
+    135deg,
+    rgba(244, 180, 0, 0.14),
+    rgba(244, 180, 0, 0.04)
+  );
+  color: var(--fg);
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.promo__link:hover,
+.promo__link:focus-visible {
+  border-color: var(--accent);
+  background: linear-gradient(
+    135deg,
+    rgba(244, 180, 0, 0.22),
+    rgba(244, 180, 0, 0.08)
+  );
+}
+.promo__icons {
+  flex: none;
+  font-size: 30px;
+  line-height: 1;
+}
+.promo__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.35;
+}
+.promo__title {
+  font-size: 16px;
+}
+.promo__cta {
+  color: var(--accent-soft);
+  font-weight: 600;
+  font-size: 15px;
+}
+.promo__x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.promo__x:hover,
+.promo__x:focus-visible {
+  background: var(--surface-strong);
+  color: var(--fg);
+}
+/* The strip under the score: the same thing, slimmer. */
+.promo--compact {
+  margin: 12px 0 14px;
+}
+.promo--compact .promo__link {
+  gap: 10px;
+  padding: 9px 44px 9px 14px; /* right: room for the ✕ */
+}
+.promo--compact .promo__x {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.promo--compact .promo__icons {
+  font-size: 20px;
+}
+.promo--compact .promo__text {
+  flex-direction: row;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+.promo--compact .promo__title,
+.promo--compact .promo__cta {
+  font-size: 14px;
+}
