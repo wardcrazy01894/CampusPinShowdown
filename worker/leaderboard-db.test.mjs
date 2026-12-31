@@ -489,16 +489,20 @@ describe('running counts (migration 0006): the standing never re-reads the day',
     let seed = 20261231
     const rnd = (n) => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff
-      return seed % n
+      // The HIGH bits: this generator's low bits cycle with a tiny period,
+      // and `seed % n` left some kinds of write almost never chosen.
+      return (seed >>> 12) % n
     }
     const clients = ['d1', 'd2', 'd3', 'd4', 'acct:1', 'acct:2']
     const days = [DAY, '2026-10-30']
     const lineups = ['aaaa', 'bbbb', 'cccc']
+    const ran = new Set()
     for (let step = 0; step < 600; step++) {
       const c = clients[rnd(clients.length)]
       const d = days[rnd(days.length)]
       const l = lineups[rnd(lineups.length)]
       const op = rnd(10)
+      ran.add(Math.max(op, 5))
       if (op < 6) await submit(c, rnd(21) * 25, l, d)
       else if (op === 6)
         db.prepare(
@@ -537,6 +541,8 @@ describe('running counts (migration 0006): the standing never re-reads the day',
           .run()
       expect(stored(), `after step ${step}`).toEqual(truth())
     }
+    // Every kind of write actually ran: submit, delete, fold, edit, move.
+    expect([...ran].sort()).toEqual([5, 6, 7, 8, 9])
   })
 
   it('the migration counts the results already stored', async () => {
@@ -613,6 +619,10 @@ describe('running counts (migration 0006): the standing never re-reads the day',
     }
     // Two tables, three triggers, four backfill statements.
     expect(statements).toHaveLength(9)
+    // No statement empties a table: re-running the file as a repair, with
+    // the worker live, must never leave a day's counts empty mid-way.
+    for (const st of statements)
+      expect(st).not.toMatch(/^DELETE FROM day_(best|hist);$/)
     let n = 0
     for (const st of statements) {
       db.exec(st)

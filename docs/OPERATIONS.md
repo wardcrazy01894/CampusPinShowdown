@@ -161,12 +161,12 @@ read.
 remote migration path splits statements itself and has mishandled trigger
 bodies; the file is written the way that path needs (a test pins it), but
 only the real apply proves it. After `npm run worker:migrate`, this must
-return `3, 0, 0, 0` (triggers present; every player's best recorded; none
-stale; the day counts equal the bests):
+return `3, 0, 0, 0, 0` (triggers present; every player's best recorded; none
+stale; no day count missing or wrong; none extra):
 
 ```bash
 npx wrangler d1 execute cps-leaderboard --remote -c worker/wrangler.toml --command \
-  "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'scores_counts_%') AS triggers, (SELECT COUNT(*) FROM (SELECT board, date, client_id, MAX(score) FROM scores GROUP BY 1,2,3 EXCEPT SELECT board, date, client_id, score FROM day_best)) AS missing, (SELECT COUNT(*) FROM (SELECT board, date, client_id, score FROM day_best EXCEPT SELECT board, date, client_id, MAX(score) FROM scores GROUP BY 1,2,3)) AS stale, (SELECT COUNT(*) FROM (SELECT board, date, 's' || score, COUNT(*) FROM day_best GROUP BY 1,2,3 EXCEPT SELECT h.board, h.date, j.key, j.value FROM day_hist h, json_each(h.counts) j)) AS hist_wrong"
+  "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'scores_counts_%') AS triggers, (SELECT COUNT(*) FROM (SELECT board, date, client_id, MAX(score) FROM scores GROUP BY 1,2,3 EXCEPT SELECT board, date, client_id, score FROM day_best)) AS missing, (SELECT COUNT(*) FROM (SELECT board, date, client_id, score FROM day_best EXCEPT SELECT board, date, client_id, MAX(score) FROM scores GROUP BY 1,2,3)) AS stale, (SELECT COUNT(*) FROM (SELECT board, date, 's' || score, COUNT(*) FROM day_best GROUP BY 1,2,3 EXCEPT SELECT h.board, h.date, j.key, j.value FROM day_hist h, json_each(h.counts) j)) AS hist_wrong, (SELECT COUNT(*) FROM (SELECT h.board, h.date, j.key, j.value FROM day_hist h, json_each(h.counts) j WHERE j.value <> 0 EXCEPT SELECT board, date, 's' || score, COUNT(*) FROM day_best GROUP BY 1,2,3)) AS hist_extra"
 ```
 
 If the apply fails with `incomplete input`, do NOT deploy (the current
@@ -180,10 +180,11 @@ board read (they read `day_hist`). To undo the migration, drop the three
 triggers BEFORE the tables: with the triggers left behind every new result
 fails.
 
-If the counts are ever doubted, run the file again — it empties both tables
-and rebuilds them from `scores`, and is written so that results submitted
-while it runs are still counted (the triggers are created before the
-backfill, which uses `INSERT OR REPLACE`). `migrations apply` will not
+If the counts are ever doubted (the check above returns anything else), run
+the file again — it rebuilds both tables from `scores` without ever emptying
+either, so the board stays right while it runs, and results submitted
+meanwhile are still counted (the triggers are created before the backfill,
+which uses `INSERT OR REPLACE`). `migrations apply` will not
 re-run an applied file, so use `npx wrangler d1 execute cps-leaderboard
 --remote -c worker/wrangler.toml --file
 worker/migrations/0006_running_counts.sql` (wrangler warns that the database

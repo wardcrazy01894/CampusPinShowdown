@@ -143,20 +143,34 @@ BEGIN
       AND EXISTS (SELECT 1 FROM day_best WHERE board = NEW.board AND date = NEW.date AND client_id = NEW.client_id);
 END;
 
--- Backfill from the rows already stored, AFTER the triggers exist: the old
--- worker keeps taking results while this file runs, and a result that lands
--- between a backfill and the triggers would be missed for good. OR REPLACE
--- because a trigger may already have written a row for a player or a day by
--- the time each statement runs. Safe to run again, and running it again is
--- also the repair if the counts are ever doubted.
-DELETE FROM day_best;
+-- Backfill from the rows already stored, AFTER the triggers exist (the old
+-- worker keeps taking results while this file runs, and a result landing
+-- between a backfill and the triggers would be missed for good). It never
+-- empties a table, so the counts stay usable at every moment of a re-run
+-- with the new worker live. Four statements, each one atomic and each one
+-- correct on its own whatever was written just before it:
+--   1 and 2 make day_best equal to the score rows (from then on the triggers
+--     keep every player row exact, whatever day_hist says)
+--   3 rebuilds the counts of every day from day_best in one statement
+--   4 drops the counts row of a day nobody is on any more
+-- These are top-level statements, not trigger bodies, so OR REPLACE is safe
+-- here. Safe to run again at any time - it is also the repair if the check
+-- in docs/OPERATIONS.md ever finds a difference.
+DELETE FROM day_best WHERE NOT EXISTS (
+  SELECT 1 FROM scores s
+  WHERE s.board = day_best.board AND s.date = day_best.date
+    AND s.client_id = day_best.client_id);
+
 INSERT OR REPLACE INTO day_best (board, date, client_id, score)
   SELECT board, date, client_id, MAX(score) FROM scores
   GROUP BY board, date, client_id;
 
-DELETE FROM day_hist;
 INSERT OR REPLACE INTO day_hist (board, date, counts)
   SELECT board, date, json_group_object('s' || score, n) FROM (
     SELECT board, date, score, COUNT(*) AS n FROM day_best
     GROUP BY board, date, score
   ) GROUP BY board, date;
+
+DELETE FROM day_hist WHERE NOT EXISTS (
+  SELECT 1 FROM day_best b
+  WHERE b.board = day_hist.board AND b.date = day_hist.date);
