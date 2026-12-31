@@ -199,8 +199,12 @@ describe('leaderboard worker handler', () => {
     }
     const db = fakeViewDB()
     const stmt = db.prepare()
+    // Stamped a second ago, and BEFORE the request: read lazily inside
+    // `first` it could land a millisecond after the handler's own clock
+    // read, which looks like a snapshot from the future and is rebuilt.
+    const storedAt = Date.now() - 1000
     stmt.first = async () => ({
-      updated_at: Date.now(),
+      updated_at: storedAt,
       payload: JSON.stringify(snap),
     })
     const res = await handler.fetch(
