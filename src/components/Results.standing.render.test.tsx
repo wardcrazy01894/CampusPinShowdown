@@ -152,6 +152,11 @@ it('ranks the ACCOUNT’s best when the server holds a higher score than this de
       official={true}
     />,
   )
-  await screen.findByRole('button', { name: /1st of 2/ })
+  const standing = await screen.findByRole('button', { name: /1st of 2/ })
+  expect(fetchLeaderboard).toHaveBeenCalledWith('2026-10-29', 450)
+  // The board screen ranks and highlights the same score.
+  fetchLeaderboard.mockClear()
+  fireEvent.click(standing)
+  await screen.findByText(/🏆 Leaderboard/)
   expect(fetchLeaderboard).toHaveBeenCalledWith('2026-10-29', 450)
 })

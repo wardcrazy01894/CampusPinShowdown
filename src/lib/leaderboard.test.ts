@@ -10,6 +10,7 @@ import {
   submitDailyScore,
   fetchLeaderboard,
   refreshStanding,
+  noteServerBest,
   buildLeaderboardRows,
   mergeStreak,
   PERCENTILE_MIN_TOTAL,
@@ -202,6 +203,35 @@ describe('submitDailyScore — the server’s best for the day (issue #76)', () 
         rank: 1,
         total: 9,
       })
+  })
+})
+
+describe('noteServerBest (the account finished higher on another device)', () => {
+  const seed = (date: string, lineup: string, standing: object) =>
+    localStorage.setItem(
+      `cps:lb:v1:usa:${date}:${lineup}`,
+      JSON.stringify(standing),
+    )
+  it('raises the best on that day’s cached standings, never lowers it', () => {
+    seed('2026-12-30', 'aaaa', { rank: 9, total: 20, best: 300 })
+    seed('2026-12-30', 'bbbb', { rank: 9, total: 20 }) // cached before `best`
+    seed('2026-12-30', 'cccc', { rank: 1, total: 20, best: 480 })
+    seed('2026-12-29', 'aaaa', { rank: 9, total: 20, best: 300 }) // another day
+    noteServerBest('2026-12-30', 450)
+    expect(readStanding('2026-12-30', 'aaaa')?.best).toBe(450)
+    expect(readStanding('2026-12-30', 'bbbb')?.best).toBe(450)
+    expect(readStanding('2026-12-30', 'cccc')?.best).toBe(480)
+    expect(readStanding('2026-12-29', 'aaaa')?.best).toBe(300)
+    // Rank/total are left alone: the refresh recomputes them.
+    expect(readStanding('2026-12-30', 'aaaa')).toMatchObject({
+      rank: 9,
+      total: 20,
+    })
+  })
+  it('ignores junk and never creates a standing', () => {
+    for (const bad of [NaN, -1, 501, 4.5]) noteServerBest('2026-12-30', bad)
+    noteServerBest('2026-12-30', 450)
+    expect(readStanding('2026-12-30', 'aaaa')).toBeNull()
   })
 })
 

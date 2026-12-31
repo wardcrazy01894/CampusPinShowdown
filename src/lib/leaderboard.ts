@@ -158,6 +158,37 @@ function writeStanding(dateKey: string, lineup: string, s: Standing): void {
   }
 }
 
+const validBest = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= MAX_DAY_TOTAL
+
+/**
+ * Tell this device that the server holds `best` for the player on `dateKey`
+ * — learned from the account sync, when another device of the same account
+ * finished higher AFTER this one submitted (the cached standing is
+ * write-once, so its own `best` would stay at this device's score). Raises
+ * `best` on every cached standing of that day; never lowers it and never
+ * creates one. Rank and total are left for the next refresh. (Issue #76.)
+ */
+export function noteServerBest(dateKey: string, best: number): void {
+  if (!validBest(best)) return
+  try {
+    const prefix = `${CACHE_PREFIX}:${BOARD}:${dateKey}:`
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k?.startsWith(prefix)) keys.push(k)
+    }
+    for (const k of keys) {
+      const lineup = k.slice(prefix.length)
+      const s = readStanding(dateKey, lineup)
+      if (s && (s.best ?? -1) < best)
+        writeStanding(dateKey, lineup, { ...s, best })
+    }
+  } catch {
+    /* storage unavailable — nothing cached to update */
+  }
+}
+
 interface SubmitArgs {
   dateKey: string
   score: number
@@ -243,13 +274,7 @@ export async function submitDailyScore(
     )
       standing.streak = { current: data.streak.current, best: data.streak.best }
     const best = (data as { best?: unknown }).best
-    if (
-      typeof best === 'number' &&
-      Number.isInteger(best) &&
-      best >= 0 &&
-      best <= MAX_DAY_TOTAL
-    )
-      standing.best = best
+    if (validBest(best)) standing.best = best
     writeStanding(args.dateKey, args.lineup, standing)
     log.info('leaderboard', 'score submitted', {
       rank: standing.rank,
