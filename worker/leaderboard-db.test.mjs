@@ -489,16 +489,21 @@ describe('running counts (migration 0006): the standing never re-reads the day',
     let seed = 20261231
     const rnd = (n) => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff
-      return seed % n
+      // The HIGH bits: this generator's low bits cycle with a tiny period,
+      // and `seed % n` left some kinds of write almost never chosen.
+      return (seed >>> 12) % n
     }
     const clients = ['d1', 'd2', 'd3', 'd4', 'acct:1', 'acct:2']
     const days = [DAY, '2026-10-30']
     const lineups = ['aaaa', 'bbbb', 'cccc']
+    const ran = {}
     for (let step = 0; step < 600; step++) {
       const c = clients[rnd(clients.length)]
       const d = days[rnd(days.length)]
       const l = lineups[rnd(lineups.length)]
       const op = rnd(10)
+      const kind = Math.max(op, 5)
+      ran[kind] = (ran[kind] ?? 0) + 1
       if (op < 6) await submit(c, rnd(21) * 25, l, d)
       else if (op === 6)
         db.prepare(
@@ -537,6 +542,10 @@ describe('running counts (migration 0006): the standing never re-reads the day',
           .run()
       expect(stored(), `after step ${step}`).toEqual(truth())
     }
+    // Every kind of write ran MANY times (5 submit, 6 delete, 7 fold, 8 edit,
+    // 9 move): a generator that starves one kind must fail here.
+    for (const kind of [5, 6, 7, 8, 9])
+      expect(ran[kind] ?? 0, `kind ${kind}`).toBeGreaterThan(20)
   })
 
   it('the migration counts the results already stored', async () => {
@@ -557,6 +566,55 @@ describe('running counts (migration 0006): the standing never re-reads the day',
     // And from here the triggers carry on.
     await submit('device-D', 500, 'aaaa')
     expect(stored()).toEqual(truth())
+  })
+
+  it('re-running the file REPAIRS wrong counts, with results arriving meanwhile', async () => {
+    const sql = readFileSync(
+      new URL('./migrations/0006_running_counts.sql', import.meta.url),
+      'utf8',
+    )
+    // The four backfill statements at the end of the file.
+    const backfill = sql
+      .slice(sql.lastIndexOf('END;') + 4)
+      .replace(/--.*$/gm, '')
+      .split(';')
+      .map((q) => q.trim())
+      .filter(Boolean)
+    expect(backfill).toHaveLength(4)
+    const EMPTY_DAY = '2026-10-31'
+    for (let gap = 0; gap <= backfill.length; gap++) {
+      db = freshDb()
+      await submit('device-A', 400, 'aaaa')
+      await submit('device-B', 300, 'aaaa')
+      await submit('device-C', 300, 'aaaa', '2026-10-30')
+      // Corrupt everything a repair is for: a missing best, a stale best for
+      // a player with no rows, wrong and extra buckets, a day with players
+      // and no counts row, and a counts row for a day nobody is on.
+      db.exec(`
+        DELETE FROM day_best WHERE client_id = 'device-A';
+        INSERT INTO day_best (board, date, client_id, score)
+          VALUES ('usa', '${DAY}', 'ghost', 500);
+        UPDATE day_hist SET counts = '{"s300":7,"s450":2}' WHERE date = '${DAY}';
+        DELETE FROM day_hist WHERE date = '2026-10-30';
+        INSERT INTO day_hist (board, date, counts)
+          VALUES ('usa', '${EMPTY_DAY}', '{"s400":3}');
+      `)
+      for (let i = 0; i <= backfill.length; i++) {
+        if (i === gap) {
+          // Results land mid-repair — one of them on the day whose stale
+          // counts row has nobody behind it.
+          await submit('device-D', 300, 'aaaa', EMPTY_DAY)
+          await submit('device-B', 450, 'bbbb')
+          await submit('device-E', 125, 'aaaa', '2026-10-30')
+        }
+        if (i < backfill.length) db.exec(backfill[i])
+      }
+      // A second pass is what an operator does if the check still complains;
+      // one pass must already be enough.
+      expect(stored(), `results before repair statement ${gap}`).toEqual(
+        truth(),
+      )
+    }
   })
 
   it('dayCounts + boardView give the field size and the rank of any score', async () => {
@@ -613,6 +671,12 @@ describe('running counts (migration 0006): the standing never re-reads the day',
     }
     // Two tables, three triggers, four backfill statements.
     expect(statements).toHaveLength(9)
+    // No statement empties a table: re-running the file as a repair, with
+    // the worker live, must never leave a day's counts empty mid-way. (A
+    // DELETE on either table must carry a NOT EXISTS condition.)
+    for (const st of statements)
+      if (/^DELETE FROM day_(best|hist)\b/.test(st))
+        expect(st).toMatch(/WHERE NOT EXISTS/)
     let n = 0
     for (const st of statements) {
       db.exec(st)
